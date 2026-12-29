@@ -162,7 +162,7 @@ test('should block export until a folder is chosen', function()
 	equal(props.LR_cantExportBecause, nil)
 end)
 
-test('should offer a folder picker and three border choices', function()
+test('should offer a folder picker and every border the helper accepts', function()
 	local controls = {}
 	local factory = setmetatable({}, { __index = function(_, kind)
 		return function(_, args) controls[kind] = args; return args or 0 end
@@ -172,7 +172,14 @@ test('should offer a folder picker and three border choices', function()
 	equal(#provider.sectionsForTopOfDialog(factory, props), 1)
 	controls.push_button.action()
 	equal(props.frame_folder, '/picked')
-	equal(#controls.popup_menu.items, 3)
+	local input = select(2, rendition('menu', 324, 216).waitForRender())
+	for _, item in ipairs(controls.popup_menu.items) do
+		local output = work .. '/menu-' .. item.value .. '.jpg'
+		equal(modules.LrTasks.execute(table.concat({ quote(_PLUGIN.path .. '/bin/frame-fit'), item.value, quote(input), quote(output), '>/dev/null' }, ' ')), 0)
+		equal(dimensions(output), '3840 2160 jpeg')
+	end
+	equal(#controls.popup_menu.items, 6)
+	equal(provider.exportPresetFields[2].default, 'blur')
 end)
 
 test('should export every shape at exactly 3840 x 2160', function()

@@ -9,7 +9,8 @@ func fail(_ message: String, code: Int32) -> Never {
 
 let arguments = CommandLine.arguments
 guard arguments.count == 4, let border = BorderChoice(rawValue: arguments[1]) else {
-	fail("Usage: frame-fit <auto|white|black> <input image> <output.jpg>", code: 2)
+	let choices = BorderChoice.allCases.map(\.rawValue).joined(separator: "|")
+	fail("Usage: frame-fit <\(choices)> <input image> <output.jpg>", code: 2)
 }
 
 do {

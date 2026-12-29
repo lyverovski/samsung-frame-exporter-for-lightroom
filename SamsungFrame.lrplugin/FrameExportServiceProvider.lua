@@ -14,7 +14,7 @@ local provider = {}
 
 provider.exportPresetFields = {
 	{ key = 'frame_folder', default = '' },
-	{ key = 'frame_border', default = 'auto' },
+	{ key = 'frame_border', default = 'blur' },
 }
 
 -- Lightroom renders to a temporary folder when exportLocation is hidden. The metadata
@@ -109,9 +109,12 @@ function provider.sectionsForTopOfDialog(f, propertyTable)
 				f:popup_menu {
 					value = bind 'frame_border',
 					items = {
-						{ title = 'Auto (black, or white for very light photos)', value = 'auto' },
-						{ title = 'White', value = 'white' },
-						{ title = 'Black', value = 'black' },
+						{ title = 'Blurred photo, auto base (dark, or light for very light photos)', value = 'blur' },
+						{ title = 'Blurred photo on dark', value = 'blur-black' },
+						{ title = 'Blurred photo on light', value = 'blur-white' },
+						{ title = 'Solid, auto (black, or white for very light photos)', value = 'auto' },
+						{ title = 'Solid black', value = 'black' },
+						{ title = 'Solid white', value = 'white' },
 					},
 				},
 			},
@@ -162,7 +165,7 @@ function provider.processRenderedPhotos(functionContext, exportContext)
 		local ok, result = rendition:waitForRender()
 		local reason = result
 		if ok then
-			ok, reason = convert(result, settings.frame_folder, settings.frame_border or 'auto')
+			ok, reason = convert(result, settings.frame_folder, settings.frame_border or 'blur')
 		end
 		if ok then
 			exported = exported + 1

@@ -101,6 +101,61 @@ private func writeTIFF(_ image: CGImage, to url: URL, orientation: Int = 1) {
 	}
 }
 
+@Suite struct BlurredBorderTests {
+	@Test("should mix the photo's colour half and half with the base")
+	func halfOpacity() throws {
+		let photo = solid(600, 400, 0.4)
+		let onBlack = try FrameFitter.compose(photo, border: .black, blurred: true)
+		let onWhite = try FrameFitter.compose(photo, border: .white, blurred: true)
+		for (x, y) in [(0, 0), (150, 1000), (299, 2159), (3540, 0), (3839, 2159)] {
+			#expect(abs(red(onBlack, x, y) - 51) <= 2)
+			#expect(abs(red(onWhite, x, y) - 179) <= 2)
+		}
+	}
+
+	@Test("should leave the photo itself sharp and unchanged")
+	func sharpPhoto() throws {
+		let result = try FrameFitter.compose(split(3240, 2160, 1, 0, darkShare: 0.5), border: .black, blurred: true)
+		#expect(result.width == 3840 && result.height == 2160)
+		#expect(red(result, 300, 1000) == 0 && red(result, 1919, 1000) == 0)
+		#expect(red(result, 1920, 1000) == 255 && red(result, 3539, 1000) == 255)
+	}
+
+	@Test("should blur away detail and keep the backdrop upright")
+	func backdrop() throws {
+		// Dark above, light below, in a panorama whose bars sit above and below it.
+		let context = CGContext(data: nil, width: 1600, height: 400, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+		context.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
+		context.fill(CGRect(x: 0, y: 0, width: 1600, height: 200))
+		let result = try FrameFitter.compose(context.makeImage()!, border: .black, blurred: true)
+		#expect(red(result, 1900, 5) < 10)
+		#expect(red(result, 1900, 2154) > 118)
+
+		let stripes = try FrameFitter.compose(split(600, 400, 1, 0, darkShare: 0.05), border: .black, blurred: true)
+		for x in 1..<300 {
+			#expect(abs(red(stripes, x, 1000) - red(stripes, x - 1, 1000)) <= 3)
+		}
+	}
+
+	@Test("should handle extreme shapes", arguments: [(1, 500), (9001, 40), (3840, 2160)])
+	func extremes(width: Int, height: Int) throws {
+		let result = try FrameFitter.compose(solid(width, height, 0.5), border: .black, blurred: true)
+		#expect(result.width == 3840 && result.height == 2160)
+	}
+
+	@Test("should choose the base by tone unless told otherwise", arguments: [
+		(BorderChoice.blur, 0.3, BorderColor.black), (.blur, 0.95, .white), (.blurBlack, 0.95, .black), (.blurWhite, 0.3, .white),
+	])
+	func base(choice: BorderChoice, tone: Double, expected: BorderColor) throws {
+		let folder = try temporaryFolder()
+		defer { try? FileManager.default.removeItem(at: folder) }
+		let input = folder.appendingPathComponent("in.tif")
+		writeTIFF(solid(300, 200, tone), to: input)
+		let result = try FrameFitter.process(input: input, output: folder.appendingPathComponent("out.jpg"), border: choice)
+		#expect(result.border == expected)
+	}
+}
+
 @Suite struct ProcessTests {
 	@Test("should write a verified sRGB JPEG and report what it did")
 	func endToEnd() throws {

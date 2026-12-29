@@ -1,6 +1,6 @@
 # Samsung Frame exporter for Lightroom Classic
 
-Exports photos as sRGB JPEGs of exactly 3840 x 2160 pixels. Photos that aren't 16:9 are centred on a white or black canvas, never stretched. macOS only.
+Exports photos as sRGB JPEGs of exactly 3840 x 2160 pixels. Photos that aren't 16:9 are centred over a blurred copy of themselves or a solid black or white canvas, never stretched. macOS only.
 
 ## Install
 
@@ -14,7 +14,8 @@ Lightroom loads the plugin from this folder, so keep it here. After changing the
 1. Select photos, choose **File > Export**, and set **Export To** to **Samsung Frame**.
 2. Choose a folder and a border, then export.
 
-- **Auto** border is black unless the photo is mostly near-white (median perceived brightness of 80 or more out of 100).
+- **Blurred photo** fills the border with an enlarged, heavily blurred copy of the photo at 50% opacity over a dark or light base.
+- **Auto** picks black (dark) unless the photo is mostly near-white (median perceived brightness of 80 or more out of 100).
 - Photos within 4 px of filling the frame are scaled to fill, trimming a few edge pixels instead of leaving a hairline bar.
 - Small photos are enlarged and listed after the export.
 - Existing files are never overwritten; the new file gets a number.
@@ -22,4 +23,4 @@ Lightroom loads the plugin from this folder, so keep it here. After changing the
 
 ## Develop
 
-`./test.sh` runs all tests (needs `lua`). To adjust Auto, change `lightThreshold` in `helper/Sources/FrameFitCore/FrameFitter.swift`; raising it makes black more common. Then run `./build.sh`.
+`./test.sh` runs all tests (needs `lua`). To adjust Auto, change `lightThreshold`; for the blurred border, change `backdropOpacity` and `backdropBlur`. All three are in `helper/Sources/FrameFitCore/FrameFitter.swift`. Raising `lightThreshold` makes black more common. Then run `./build.sh`.

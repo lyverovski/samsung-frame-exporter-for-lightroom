@@ -1,11 +1,24 @@
 import CoreGraphics
+import CoreImage
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-/// Border colour requested by the user.
-public enum BorderChoice: String, Sendable {
+/// Border requested by the user. The raw values are the command-line arguments.
+public enum BorderChoice: String, CaseIterable, Sendable {
 	case auto, white, black
+	/// A blurred, half-transparent copy of the photo over an automatically chosen base.
+	case blur
+	case blurWhite = "blur-white"
+	case blurBlack = "blur-black"
+
+	/// Whether the border shows a blurred copy of the photo.
+	public var isBlurred: Bool {
+		switch self {
+		case .auto, .white, .black: false
+		case .blur, .blurWhite, .blurBlack: true
+		}
+	}
 }
 
 /// Border colour actually painted.
@@ -46,6 +59,11 @@ public enum FrameFitter {
 	/// Set high on purpose: most photos look better on black.
 	static let lightThreshold = 80.0
 
+	/// Opacity of the blurred copy over its black or white base.
+	static let backdropOpacity = 0.5
+	/// Blur strength (Gaussian sigma) in finished 4K pixels.
+	static let backdropBlur = 120.0
+
 	/// Picks black unless the photo is heavily skewed towards white, judged by its median perceived brightness.
 	/// - Parameter image: The photo, without any border.
 	/// - Returns: White for a mostly near-white photo, otherwise black.
@@ -78,9 +96,10 @@ public enum FrameFitter {
 	/// - Parameters:
 	///   - image: The photo to place.
 	///   - border: Colour for any area the photo does not cover.
+	///   - blurred: Whether to lay a blurred, enlarged copy of the photo over that colour.
 	/// - Returns: An sRGB image of exactly 3840 x 2160 pixels.
 	/// - Throws: `FrameFitError.renderFailed` if drawing is not possible.
-	public static func compose(_ image: CGImage, border: BorderColor) throws -> CGImage {
+	public static func compose(_ image: CGImage, border: BorderColor, blurred: Bool = false) throws -> CGImage {
 		let canvas = PixelSize.frameTV
 		let layout = Layout.fitting(PixelSize(width: image.width, height: image.height), in: canvas)
 		let context = try makeContext(width: canvas.width, height: canvas.height)
@@ -90,6 +109,13 @@ public enum FrameFitter {
 		context.fill(CGRect(x: 0, y: 0, width: canvas.width, height: canvas.height))
 
 		context.interpolationQuality = .high
+		if blurred && layout.mode == .pad {
+			let backdrop = try blurredBackdrop(of: image, covering: canvas)
+			context.saveGState()
+			context.setAlpha(backdropOpacity)
+			context.draw(backdrop, in: CGRect(x: 0, y: 0, width: canvas.width, height: canvas.height))
+			context.restoreGState()
+		}
 		// Core Graphics measures from the bottom-left, Layout from the top-left.
 		let bottom = canvas.height - layout.y - layout.size.height
 		context.draw(image, in: CGRect(x: layout.x, y: bottom, width: layout.size.width, height: layout.size.height))
@@ -122,11 +148,11 @@ public enum FrameFitter {
 		guard (properties?[kCGImagePropertyOrientation] as? Int ?? 1) == 1 else { throw FrameFitError.rotated }
 
 		let color: BorderColor = switch border {
-		case .auto: try borderColor(for: image)
-		case .white: .white
-		case .black: .black
+		case .auto, .blur: try borderColor(for: image)
+		case .white, .blurWhite: .white
+		case .black, .blurBlack: .black
 		}
-		let composed = try compose(image, border: color)
+		let composed = try compose(image, border: color, blurred: border.isBlurred)
 
 		// Write beside the destination, then rename, so a failure never leaves a bad file behind.
 		let partial = output.deletingLastPathComponent().appendingPathComponent(".frame-fit-\(UUID().uuidString).jpg")
@@ -143,6 +169,36 @@ public enum FrameFitter {
 
 		let mode = Layout.fitting(PixelSize(width: image.width, height: image.height)).mode
 		return FrameFitResult(border: color, mode: mode)
+	}
+
+	/// Enlarges a photo to cover the canvas and blurs it.
+	/// Works at quarter size, since the blur removes any detail that would be lost.
+	private static func blurredBackdrop(of image: CGImage, covering canvas: PixelSize) throws -> CGImage {
+		let reduction = 4
+		let width = canvas.width / reduction
+		let height = canvas.height / reduction
+		let scale = max(Double(width) / Double(image.width), Double(height) / Double(image.height))
+		let drawn = CGSize(width: Double(image.width) * scale, height: Double(image.height) * scale)
+
+		let small = try makeContext(width: width, height: height)
+		small.interpolationQuality = .high
+		small.draw(image, in: CGRect(
+			x: (Double(width) - drawn.width) / 2, y: (Double(height) - drawn.height) / 2,
+			width: drawn.width, height: drawn.height
+		))
+		guard let cover = small.makeImage(), let space = small.colorSpace else { throw FrameFitError.renderFailed }
+
+		// Clamping extends the edge pixels outwards so the blur does not darken the canvas edges.
+		let extent = CGRect(x: 0, y: 0, width: width, height: height)
+		let blurred = CIImage(cgImage: cover)
+			.clampedToExtent()
+			.applyingGaussianBlur(sigma: backdropBlur / Double(reduction))
+			.cropped(to: extent)
+		// 16 bits per channel keeps the soft gradients smooth when they are enlarged.
+		guard let result = CIContext().createCGImage(blurred, from: extent, format: .RGBA16, colorSpace: space) else {
+			throw FrameFitError.renderFailed
+		}
+		return result
 	}
 
 	private static func makeContext(width: Int, height: Int) throws -> CGContext {
