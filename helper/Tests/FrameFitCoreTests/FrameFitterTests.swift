@@ -42,23 +42,24 @@ private func writeTIFF(_ image: CGImage, to url: URL, orientation: Int = 1) {
 }
 
 @Suite struct BorderColorTests {
-	@Test("should choose white for a light photo and black for a dark one")
+	@Test("should choose white for a near-white photo and black for a dark one")
 	func solidTones() throws {
 		#expect(try FrameFitter.borderColor(for: solid(600, 400, 0.9)) == .white)
 		#expect(try FrameFitter.borderColor(for: solid(600, 400, 0.1)) == .black)
 	}
 
-	@Test("should judge mid-tones by perceived brightness")
+	@Test("should choose black for mid-tones and moderately light photos")
 	func midTones() throws {
-		// L* 50 is sRGB 119, or 0.466
-		#expect(try FrameFitter.borderColor(for: solid(600, 400, 0.49)) == .white)
-		#expect(try FrameFitter.borderColor(for: solid(600, 400, 0.44)) == .black)
+		// The cutoff, L* 80, is about 0.776 in sRGB.
+		#expect(try FrameFitter.borderColor(for: solid(600, 400, 0.5)) == .black)
+		#expect(try FrameFitter.borderColor(for: solid(600, 400, 0.75)) == .black)
+		#expect(try FrameFitter.borderColor(for: solid(600, 400, 0.80)) == .white)
 	}
 
 	@Test("should follow the tone covering most of the photo")
 	func majority() throws {
 		#expect(try FrameFitter.borderColor(for: split(600, 400, 1, 0.3, darkShare: 0.65)) == .black)
-		#expect(try FrameFitter.borderColor(for: split(600, 400, 0.6, 0, darkShare: 0.35)) == .white)
+		#expect(try FrameFitter.borderColor(for: split(600, 400, 0.95, 0, darkShare: 0.35)) == .white)
 	}
 }
 
@@ -107,7 +108,7 @@ private func writeTIFF(_ image: CGImage, to url: URL, orientation: Int = 1) {
 		defer { try? FileManager.default.removeItem(at: folder) }
 		let input = folder.appendingPathComponent("in put's.tif")
 		let output = folder.appendingPathComponent("out.jpg")
-		writeTIFF(solid(3000, 2000, 0.8, space: CGColorSpace.adobeRGB1998), to: input)
+		writeTIFF(solid(3000, 2000, 0.9, space: CGColorSpace.adobeRGB1998), to: input)
 
 		let result = try FrameFitter.process(input: input, output: output, border: .auto)
 

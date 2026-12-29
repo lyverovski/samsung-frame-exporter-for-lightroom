@@ -109,7 +109,7 @@ function provider.sectionsForTopOfDialog(f, propertyTable)
 				f:popup_menu {
 					value = bind 'frame_border',
 					items = {
-						{ title = 'Auto (white for light photos, black for dark)', value = 'auto' },
+						{ title = 'Auto (black, or white for very light photos)', value = 'auto' },
 						{ title = 'White', value = 'white' },
 						{ title = 'Black', value = 'black' },
 					},

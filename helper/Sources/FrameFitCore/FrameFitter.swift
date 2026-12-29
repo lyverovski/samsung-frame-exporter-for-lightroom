@@ -42,12 +42,13 @@ public struct FrameFitResult: Equatable, Sendable {
 
 /// Turns a rendered photo into a JPEG of exactly the TV's resolution.
 public enum FrameFitter {
-	/// CIE L* (0-100) at or above which a photo counts as light.
-	static let lightThreshold = 50.0
+	/// CIE L* (0-100) at or above which a photo gets a white border.
+	/// Set high on purpose: most photos look better on black.
+	static let lightThreshold = 80.0
 
-	/// Picks the border that blends with the photo, from its median perceived brightness.
+	/// Picks black unless the photo is heavily skewed towards white, judged by its median perceived brightness.
 	/// - Parameter image: The photo, without any border.
-	/// - Returns: White for a mostly light photo, black for a mostly dark one.
+	/// - Returns: White for a mostly near-white photo, otherwise black.
 	/// - Throws: `FrameFitError.renderFailed` if the photo cannot be sampled.
 	public static func borderColor(for image: CGImage) throws -> BorderColor {
 		// The median barely changes with resolution, so a small sample is enough.

@@ -14,7 +14,7 @@ Lightroom loads the plugin from this folder, so keep it here. After changing the
 1. Select photos, choose **File > Export**, and set **Export To** to **Samsung Frame**.
 2. Choose a folder and a border, then export.
 
-- **Auto** border uses the photo's median perceived brightness: white for light photos, black for dark ones.
+- **Auto** border is black unless the photo is mostly near-white (median perceived brightness of 80 or more out of 100).
 - Photos within 4 px of filling the frame are scaled to fill, trimming a few edge pixels instead of leaving a hairline bar.
 - Small photos are enlarged and listed after the export.
 - Existing files are never overwritten; the new file gets a number.
