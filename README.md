@@ -1,0 +1,25 @@
+# Samsung Frame exporter for Lightroom Classic
+
+Exports photos as sRGB JPEGs of exactly 3840 x 2160 pixels. Photos that aren't 16:9 are centred on a white or black canvas, never stretched. macOS only.
+
+## Install
+
+1. Run `./build.sh` (needs Xcode).
+2. In Lightroom, open **File > Plug-in Manager**, click **Add**, and choose `SamsungFrame.lrplugin`.
+
+Lightroom loads the plugin from this folder, so keep it here. After changing the Lua files, click **Reload Plug-in** in the Plug-in Manager.
+
+## Use
+
+1. Select photos, choose **File > Export**, and set **Export To** to **Samsung Frame**.
+2. Choose a folder and a border, then export.
+
+- **Auto** border uses the photo's median perceived brightness: white for light photos, black for dark ones.
+- Photos within 4 px of filling the frame are scaled to fill, trimming a few edge pixels instead of leaving a hairline bar.
+- Small photos are enlarged and listed after the export.
+- Existing files are never overwritten; the new file gets a number.
+- Photo metadata is not copied to the JPEG.
+
+## Develop
+
+`./test.sh` runs all tests (needs `lua`). To adjust Auto, change `lightThreshold` in `helper/Sources/FrameFitCore/FrameFitter.swift`; raising it makes black more common. Then run `./build.sh`.
