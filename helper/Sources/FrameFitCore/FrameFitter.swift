@@ -62,7 +62,7 @@ public enum FrameFitter {
 	/// Opacity of the blurred copy over its black or white base.
 	static let backdropOpacity = 0.5
 	/// Blur strength (Gaussian sigma) in finished 4K pixels.
-	static let backdropBlur = 120.0
+	static let backdropBlur = 70.0
 
 	/// Picks black unless the photo is heavily skewed towards white, judged by its median perceived brightness.
 	/// - Parameter image: The photo, without any border.
