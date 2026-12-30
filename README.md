@@ -1,20 +1,23 @@
-# Samsung Frame Exporter for Lightroom Classic
+# Samsung Frame Publisher for Lightroom Classic
 
-A Lightroom Classic plugin that exports photos of any shape as JPEGs of exactly 3840 x 2160 pixels, ready for a Samsung Frame TV. It can save them to a folder, or publish them straight to the TV over your network.
+Publish photos from Lightroom Classic straight to Art Mode on a Samsung Frame TV. No USB stick, and no SmartThings app.
 
-Lightroom's own export can resize a photo but can't add space around it, so squares, portraits, 3:2 photos and panoramas don't come out at 16:9. This plugin centres each photo and fills the rest of the frame, without stretching it.
+- **Keep the TV in step with a Lightroom collection.** Add a photo and it's uploaded, edit it and it's replaced, remove it and it's deleted from the TV.
+- **Use any shape of photo.** Squares, portraits, 3:2 photos and panoramas are centred and given a border to make exactly 3840 x 2160. Nothing is stretched.
+- **Choose the border.** Use a blurred copy of the photo, or solid black or white.
+- **Run more than one Frame.** Each TV gets its own connection, photos and border style.
+- **Or export to a folder,** for a USB stick or anything else.
 
 ## Requirements
 
-- macOS 13 or later
-- Lightroom Classic (developed on version 16; the plugin allows 10 and later, but older versions are untested)
-- Xcode 16 or later, to build the image helper
-
-There is no Windows version.
+- macOS 13 or later. There is no Windows version.
+- Lightroom Classic. Developed on version 16; the plugin allows 10 and later, but older versions are untested.
+- Xcode 16 or later, to build the helper tools
+- For publishing: a Samsung Frame TV on the same network as your Mac
 
 ## Install
 
-1. Clone the repository and build the helper:
+1. Clone the repository and build the helper tools:
 
    ```sh
    git clone https://github.com/lyverovski/samsung-frame-exporter-for-lightroom.git
@@ -26,32 +29,54 @@ There is no Windows version.
 
 Lightroom loads the plugin from that folder, so keep it where it is.
 
-## Use
+## Publish to a TV
+
+### Set up the connection
+
+1. Switch the TV on and put it in Art Mode.
+2. In the Library module, find **Samsung Frame TV** in the **Publish Services** panel and click **Set Up**.
+3. Click **Find My Frame** and choose your TV. If it isn't found, type its address and click **Test Connection**.
+4. If macOS asks whether Lightroom can access devices on your local network, allow it.
+5. Choose a border, name the connection, and save.
+
+For another TV, right-click the connection and create another one. Give each a different **Collection name** in its settings so you can tell them apart.
+
+### Publish photos
+
+Drag photos into the connection's **On the Frame** collection and click **Publish**. The TV must be in Art Mode.
+
+When you publish again, the plugin uploads new photos, replaces ones you've edited, and deletes ones you've removed from the collection.
+
+### What it does to your TV
+
+- It only deletes images it published itself. Before deleting, it checks both the image's ID and its upload date.
+- It doesn't change what's on screen, unless you update the photo that's showing. Then the new version takes its place.
+- It checks the TV's name and model before sending, so photos don't go to the wrong TV if addresses change.
+- If you delete a published photo using the TV, Lightroom won't know, and will still show it as published.
+
+### Supported TVs
+
+| Frame | Status |
+|---|---|
+| 2024 | Tested: upload, replace and delete |
+| 2017 and 2018 | Supported in the code, which uses their older upload method, but not yet tested on a real TV |
+| Other years | Should work, but untested |
+
+Some Frames ask you to approve a new device. The plugin doesn't remember that approval yet, so those TVs may ask every time.
+
+Publishing uses an unofficial interface that Samsung could change or remove in a firmware update. If that happens, exporting to a folder will still work.
+
+## Export to a folder
 
 1. Select your photos and choose **File > Export**.
 2. Set **Export To** to **Samsung Frame**.
 3. Choose a folder and a border, then export.
-4. Copy the JPEGs to a USB stick, or transfer them to the TV however you prefer.
-
-To skip the USB stick, publish straight to the TV instead (see below).
 
 To reuse your settings, click **Add** under the preset list in the Export dialog.
 
-### Publish straight to the TV
+Existing files are never overwritten. If a name is taken, the new file gets a number.
 
-1. In the Library module's **Publish Services** panel, set up **Samsung Frame TV**. Add one connection per TV.
-2. Click **Find My Frame**, or type the TV's address and click **Test Connection**. macOS may ask whether Lightroom can access devices on your local network; allow it.
-3. Drag photos into the connection's **On the Frame** collection, put the TV in Art Mode, and click **Publish**.
-
-With more than one TV, change **Collection name** in each connection's settings to tell them apart.
-
-Publishing again uploads photos you've edited and removes photos you've taken out of the collection. The plugin only deletes images it published itself.
-
-If you delete a photo using the TV, Lightroom won't know, and will still show it as published.
-
-This uses an unofficial interface that Samsung could change at any time. It has been tested on a 2024 Frame.
-
-### Borders
+## Borders
 
 | Option | Result |
 |---|---|
@@ -60,22 +85,26 @@ This uses an unofficial interface that Samsung could change at any time. It has 
 | Solid, auto | Black, or white for very light photos |
 | Solid black / Solid white | Always that colour |
 
-### Good to know
+## How photos are prepared
 
-- Your edits and crop are applied. Original photos are never changed.
+- Your Lightroom edits and crop are applied. Original photos are never changed.
 - Photos within 4 pixels of filling the frame are scaled to fill it, trimming a few edge pixels instead of leaving a hairline border.
-- Photos smaller than the frame are enlarged, and listed after the export because they may look soft.
-- Files are never overwritten. If a name is taken, the new file gets a number.
-- Camera details, location, keywords and other metadata are not copied to the JPEG.
-- Each file is reopened and checked for size before it appears in your folder.
+- Photos smaller than the frame are enlarged, and listed afterwards because they may look soft.
+- Camera details, location, keywords and other metadata are not included.
+- Every finished image is reopened to check that it is exactly 3840 x 2160.
 
 ## How it works
 
-Lightroom renders each photo as a temporary sRGB TIFF. The plugin (Lua) passes it to `frame-fit`, a small Swift command-line tool that uses only macOS's built-in imaging. The tool adds the border and saves a JPEG at quality 0.95. A second tool, `frame-tv`, finds TVs and adds, replaces or deletes photos in Art Mode.
+Lightroom renders each photo as a temporary sRGB TIFF, and the plugin (Lua) passes it to two small Swift tools:
+
+- `frame-fit` adds the border and saves a JPEG at quality 0.95.
+- `frame-tv` finds TVs, and uploads, replaces or deletes images in Art Mode.
+
+Both use only Apple's frameworks, with no third-party packages.
 
 ## Develop
 
-Run all the tests with `./test.sh`, which also needs Lua (`brew install lua`). They cover the Swift helper, and run the plugin against a mock Lightroom SDK with the real helper.
+Run all the tests with `./test.sh`, which also needs Lua (`brew install lua`). They use a simulated TV and a mock Lightroom SDK, so they never contact a real TV.
 
 After changing Swift code, run `./build.sh`. After changing Lua code, click **Reload Plug-in** in the Plug-in Manager.
 
@@ -86,6 +115,12 @@ The look of the borders is set in `helper/Sources/FrameFitCore/FrameFitter.swift
 | `lightThreshold` | How bright a photo's median tone must be (0-100) for auto to choose white |
 | `backdropBlur` | Blur strength, in finished pixels |
 | `backdropOpacity` | How strongly the blurred copy shows over its base |
+
+`CLAUDE.md` has the design decisions and notes on the TV protocol.
+
+## Credits
+
+[NickWaterton/samsung-tv-ws-api](https://github.com/NickWaterton/samsung-tv-ws-api) and the projects it builds on documented how Frame TVs of different years behave. No code from it is used here.
 
 ## License
 

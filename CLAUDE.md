@@ -1,6 +1,6 @@
-# Samsung Frame Exporter for Lightroom Classic
+# Samsung Frame Publisher for Lightroom Classic
 
-A Lightroom Classic plugin (macOS only) that prepares photos at exactly 3840 x 2160 for Samsung Frame TVs. Export to a folder is finished and public. Publishing straight to the TV is in progress on the `publish-service` branch.
+A Lightroom Classic plugin (macOS only) that prepares photos at exactly 3840 x 2160 and publishes them straight to Samsung Frame TVs, or exports them to a folder. Folder export is public on `main`; publishing is on the `publish-service` branch until it is merged.
 
 `CLAUDE.local.md` (git-ignored) holds the owner's TVs, addresses and test history. **This repo is public:** never commit TV addresses, tokens, room names or photos.
 
@@ -29,6 +29,7 @@ Flow: Lightroom renders a temporary sRGB TIFF, Lua runs `frame-fit <border> <inp
 - Solid auto, black and white borders stay available.
 - Existing files are never overwritten. Metadata is not copied to the JPEG.
 - The helper does its own fitting, because some Lightroom versions reportedly ignore `updateExportSettings`.
+- Keep `LrToolkitIdentifier` as it is, despite the old "exporter" name. Lightroom ties existing publish connections to it.
 - No third-party packages. Swift uses Apple frameworks only.
 - Folder export stays, for USB. There is no "send to TV" option in Export; that is what Publish is for.
 
