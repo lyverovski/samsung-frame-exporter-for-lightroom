@@ -120,7 +120,13 @@ The look of the borders is set in `helper/Sources/FrameFitCore/FrameFitter.swift
 
 ## Credits
 
-[NickWaterton/samsung-tv-ws-api](https://github.com/NickWaterton/samsung-tv-ws-api) and the projects it builds on documented how Frame TVs of different years behave. No code from it is used here.
+Publishing to the TV is only possible because other people worked out Samsung's undocumented interface and shared what they learned:
+
+- [NickWaterton/samsung-tv-ws-api](https://github.com/NickWaterton/samsung-tv-ws-api): the main reference for this project. Its code and notes explained the Art Mode messages, both upload methods, and how Frames from different years behave. Its Python library also ran the first uploads that proved publishing would work.
+- [xchwarze/samsung-tv-ws-api](https://github.com/xchwarze/samsung-tv-ws-api): the original project that Nick Waterton's version is forked from.
+- [marysieek/samsung-tv-api](https://github.com/marysieek/samsung-tv-api): the earlier work both were originally based on.
+
+The message formats used here come from their work. The Swift code was written separately, and their libraries aren't included or needed. If you'd rather control a Frame from Python, start with theirs.
 
 ## License
 
