@@ -20,8 +20,8 @@ Publish photos from Lightroom Classic straight to Art Mode on a Samsung Frame TV
 1. Clone the repository and build the helper tools:
 
    ```sh
-   git clone https://github.com/lyverovski/samsung-frame-exporter-for-lightroom.git
-   cd samsung-frame-exporter-for-lightroom
+   git clone https://github.com/lyverovski/samsung-frame-publisher-for-lightroom.git
+   cd samsung-frame-publisher-for-lightroom
    ./build.sh
    ```
 

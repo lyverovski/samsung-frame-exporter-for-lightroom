@@ -1,6 +1,6 @@
 # Samsung Frame Publisher for Lightroom Classic
 
-A Lightroom Classic plugin (macOS only) that prepares photos at exactly 3840 x 2160 and publishes them straight to Samsung Frame TVs, or exports them to a folder. Folder export is public on `main`; publishing is on the `publish-service` branch until it is merged.
+A Lightroom Classic plugin (macOS only) that prepares photos at exactly 3840 x 2160 and publishes them straight to Samsung Frame TVs, or exports them to a folder.
 
 `CLAUDE.local.md` (git-ignored) holds the owner's TVs, addresses and test history. **This repo is public:** never commit TV addresses, tokens, room names or photos.
 
@@ -73,8 +73,7 @@ Unofficial and local; firmware updates may break it. Confirmed on a 2018 and a 2
 ## Status
 
 - Done: folder export, borders, README, MIT license, direct upload and delete proven on both upload methods with the Python library.
-- Built on `publish-service`: the Swift TV module and the Publish Service. The plugin code has published, replaced and removed photos on a real 2024 Frame, run outside Lightroom.
+- Released as v1.1.0: the Swift TV module and the Publish Service. The plugin code has published, replaced and removed photos on a real 2024 Frame, run outside Lightroom.
 - The owner confirmed publishing works inside Lightroom, so macOS local network access is not a blocker.
 - Not yet tested: the Swift binary upload on a 2018 Frame, and renaming the collection inside Lightroom.
 - Known gap: TVs that issue an access token would ask for permission each time, because tokens aren't stored.
-- Not pushed: `publish-service` stays local until the owner says to push.
