@@ -42,7 +42,7 @@ public enum FrameFitError: Error, Equatable, LocalizedError {
 		case .destinationExists(let name): "\(name) already exists."
 		case .renderFailed: "macOS could not draw the image."
 		case .writeFailed(let name): "Could not write \(name). Check the folder's permissions and free space."
-		case .wrongSize(let size): "The finished file measured \(size.width) x \(size.height), so it was discarded."
+		case .wrongSize(let size): "The finished image measured \(size.width) x \(size.height) instead of 3840 x 2160, so it was not used."
 		}
 	}
 }
@@ -229,7 +229,8 @@ public enum FrameFitter {
 	}
 
 	/// Reopens and decodes a finished file to prove it is intact and exactly the TV's size.
-	private static func verify(_ url: URL) throws {
+	/// - Throws: `FrameFitError.unreadable` or `FrameFitError.wrongSize`.
+	public static func verify(_ url: URL) throws {
 		guard
 			let source = CGImageSourceCreateWithURL(url as CFURL, nil),
 			let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
