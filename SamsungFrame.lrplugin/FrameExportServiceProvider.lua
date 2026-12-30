@@ -2,13 +2,12 @@ local LrDialogs = import 'LrDialogs'
 local LrErrors = import 'LrErrors'
 local LrFileUtils = import 'LrFileUtils'
 local LrPathUtils = import 'LrPathUtils'
-local LrTasks = import 'LrTasks'
 local LrView = import 'LrView'
 
+local Renderer = require 'Renderer'
 local Support = require 'Support'
 
 local bind = LrView.bind
-local shellQuote = Support.shellQuote
 
 local provider = {}
 
@@ -23,26 +22,6 @@ provider.hideSections = { 'exportLocation', 'fileSettings', 'imageSettings', 'me
 provider.allowFileFormats = { 'TIFF' }
 provider.allowColorSpaces = { 'sRGB' }
 provider.canExportVideo = false
-
-local FORCED_SETTINGS = {
-	LR_format = 'TIFF',
-	LR_tiff_compressionMethod = 'compressionMethod_None',
-	LR_export_bitDepth = 8,
-	LR_export_colorSpace = 'sRGB',
-	LR_size_doConstrain = true,
-	LR_size_doNotEnlarge = false,
-	LR_size_resizeType = 'wh',
-	LR_size_maxWidth = Support.TV_WIDTH,
-	LR_size_maxHeight = Support.TV_HEIGHT,
-	LR_size_units = 'pixels',
-	LR_collisionHandling = 'rename',
-}
-
-local function forceSettings(settings)
-	for key, value in pairs(FORCED_SETTINGS) do
-		settings[key] = value
-	end
-end
 
 local function folderProblem(folder)
 	if not folder or folder == '' then
@@ -60,7 +39,7 @@ end
 --- Applies the fixed render settings and keeps the Export button in step with the folder.
 -- @param propertyTable observable export settings
 function provider.startDialog(propertyTable)
-	forceSettings(propertyTable)
+	Renderer.forceSettings(propertyTable)
 	local function validate()
 		propertyTable.LR_cantExportBecause = folderProblem(propertyTable.frame_folder)
 	end
@@ -72,7 +51,7 @@ end
 -- The helper also fits the photo itself, because some Lightroom versions ignore this hook.
 -- @param exportSettings table
 function provider.updateExportSettings(exportSettings)
-	forceSettings(exportSettings)
+	Renderer.forceSettings(exportSettings)
 end
 
 --- Builds the plugin's section of the Export dialog.
@@ -108,14 +87,7 @@ function provider.sectionsForTopOfDialog(f, propertyTable)
 				f:static_text { title = 'Border:', alignment = 'right', width = LrView.share 'frame_label' },
 				f:popup_menu {
 					value = bind 'frame_border',
-					items = {
-						{ title = 'Blurred photo, auto base (dark, or light for very light photos)', value = 'blur' },
-						{ title = 'Blurred photo on dark', value = 'blur-black' },
-						{ title = 'Blurred photo on light', value = 'blur-white' },
-						{ title = 'Solid, auto (black, or white for very light photos)', value = 'auto' },
-						{ title = 'Solid black', value = 'black' },
-						{ title = 'Solid white', value = 'white' },
-					},
+					items = Renderer.BORDERS,
 				},
 			},
 			f:static_text { title = 'Every photo is saved as a 3840 x 2160 sRGB JPEG.' },
@@ -123,26 +95,12 @@ function provider.sectionsForTopOfDialog(f, propertyTable)
 	}
 end
 
---- Runs the helper on one rendered photo.
+--- Prepares one rendered photo and saves it in the chosen folder.
 -- @return boolean success
 -- @return string|nil reason for a failure
 local function convert(input, folder, border)
 	local name = LrPathUtils.removeExtension(LrPathUtils.leafName(input)) .. '.jpg'
-	local output = LrFileUtils.chooseUniqueFileName(LrPathUtils.child(folder, name))
-	local log = LrFileUtils.chooseUniqueFileName(
-		LrPathUtils.child(LrPathUtils.getStandardFilePath('temp'), 'frame-fit.log'))
-	local helper = LrPathUtils.child(LrPathUtils.child(_PLUGIN.path, 'bin'), 'frame-fit')
-
-	local status = LrTasks.execute(string.format('%s %s %s %s > %s 2>&1',
-		shellQuote(helper), shellQuote(border), shellQuote(input), shellQuote(output), shellQuote(log)))
-
-	local reason
-	if status ~= 0 then
-		reason = LrFileUtils.exists(log) and LrFileUtils.readFile(log):gsub('%s+$', '') or ''
-		if reason == '' then reason = 'The frame-fit helper failed (status ' .. tostring(status) .. ').' end
-	end
-	if LrFileUtils.exists(log) then LrFileUtils.delete(log) end
-	return status == 0, reason
+	return Renderer.run('frame-fit', border, input, LrFileUtils.chooseUniqueFileName(LrPathUtils.child(folder, name)))
 end
 
 --- Converts each photo as Lightroom finishes rendering it, then reports any problems.

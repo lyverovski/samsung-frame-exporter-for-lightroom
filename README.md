@@ -1,6 +1,6 @@
 # Samsung Frame Exporter for Lightroom Classic
 
-A Lightroom Classic plugin that exports photos of any shape as JPEGs of exactly 3840 x 2160 pixels, ready for a Samsung Frame TV.
+A Lightroom Classic plugin that exports photos of any shape as JPEGs of exactly 3840 x 2160 pixels, ready for a Samsung Frame TV. It can save them to a folder, or publish them straight to the TV over your network.
 
 Lightroom's own export can resize a photo but can't add space around it, so squares, portraits, 3:2 photos and panoramas don't come out at 16:9. This plugin centres each photo and fills the rest of the frame, without stretching it.
 
@@ -33,7 +33,21 @@ Lightroom loads the plugin from that folder, so keep it where it is.
 3. Choose a folder and a border, then export.
 4. Copy the JPEGs to a USB stick, or transfer them to the TV however you prefer.
 
+To skip the USB stick, publish straight to the TV instead (see below).
+
 To reuse your settings, click **Add** under the preset list in the Export dialog.
+
+### Publish straight to the TV
+
+1. In the Library module's **Publish Services** panel, set up **Samsung Frame TV**. Add one connection per TV.
+2. Click **Find My Frame**, or type the TV's address and click **Test Connection**. macOS may ask whether Lightroom can access devices on your local network; allow it.
+3. Drag photos into the connection's **On the Frame** collection, put the TV in Art Mode, and click **Publish**.
+
+Publishing again uploads photos you've edited and removes photos you've taken out of the collection. The plugin only deletes images it published itself.
+
+If you delete a photo using the TV, Lightroom won't know, and will still show it as published.
+
+This uses an unofficial interface that Samsung could change at any time. It has been tested on a 2024 Frame.
 
 ### Borders
 
@@ -55,7 +69,7 @@ To reuse your settings, click **Add** under the preset list in the Export dialog
 
 ## How it works
 
-Lightroom renders each photo as a temporary sRGB TIFF. The plugin (Lua) passes it to `frame-fit`, a small Swift command-line tool that uses only macOS's built-in imaging. The tool adds the border and saves a JPEG at quality 0.95.
+Lightroom renders each photo as a temporary sRGB TIFF. The plugin (Lua) passes it to `frame-fit`, a small Swift command-line tool that uses only macOS's built-in imaging. The tool adds the border and saves a JPEG at quality 0.95. A second tool, `frame-tv`, finds TVs and adds, replaces or deletes photos in Art Mode.
 
 ## Develop
 

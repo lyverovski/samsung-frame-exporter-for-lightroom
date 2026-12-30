@@ -64,7 +64,18 @@ local modules = {
 		removeExtension = function(p) return (p:gsub('%.%w+$', '')) end,
 		getStandardFilePath = function() return work end,
 	},
-	LrTasks = { execute = function(cmd) local _, _, code = os.execute(cmd); return code end },
+	LrTasks = {
+		-- The real frame-tv must never run here, or the tests could reach a real TV.
+		execute = function(cmd)
+			local tool = quote(root .. '/SamsungFrame.lrplugin/bin/frame-tv')
+			if cmd:sub(1, #tool) == tool then
+				cmd = ('lua %s %s'):format(quote(root .. '/tests/fake_frame_tv.lua'), quote(work .. '/tv')) .. cmd:sub(#tool + 1)
+			end
+			local _, _, code = os.execute(cmd)
+			return code
+		end,
+		startAsyncTask = function(body) body() end,
+	},
 	LrView = { bind = function(x) return x end, share = function(x) return x end },
 }
 function import(name) return assert(modules[name], 'unmocked module ' .. name) end
@@ -221,8 +232,165 @@ test('should refuse a folder that no longer exists', function()
 	contains(err, 'folder')
 end)
 
-test('should clean up its log files', function()
-	equal(capture('ls ' .. quote(work) .. ' | grep -c frame-fit || true'), '0')
+-- Publish -------------------------------------------------------------------
+
+local publisher = require 'FramePublishServiceProvider'
+os.execute('mkdir ' .. quote(work .. '/tv'))
+
+local FAMILY, LIVING = 'Family\tM24\t192.0.2.1', 'Living\tM18\t192.0.2.2'
+local function put(name, text)
+	local f = assert(io.open(work .. '/tv/' .. name, 'w')); f:write(text); f:close()
+end
+local function get(name) return capture('cat ' .. quote(work .. '/tv/' .. name) .. ' 2>/dev/null') end
+local function reset(images)
+	put('tvs', FAMILY .. '\n' .. LIVING .. '\n'); put('images', images or ''); put('fail', ''); put('calls', '')
+end
+local settings = { tv_host = '192.0.2.1', tv_name = 'Family', tv_model = 'M24', frame_border = 'blur' }
+
+local function publish(renditions, overrides)
+	messages = {}
+	local table_ = {}
+	for k, v in pairs(settings) do table_[k] = v end
+	for k, v in pairs(overrides or {}) do table_[k] = v end
+	for _, r in ipairs(renditions) do
+		r.recordPublishedPhotoId = function(self, id) self.publishedPhotoId = id; self.recorded = id end
+	end
+	publisher.processRenderedPhotos({}, {
+		propertyTable = table_,
+		exportSession = { countRenditions = function() return #renditions end },
+		configureProgress = function() end,
+		renditions = function()
+			local i = 0
+			return function() i = i + 1; if renditions[i] then return i, renditions[i] end end
+		end,
+	})
+	return renditions
+end
+
+test('should publish a new photo and remember its id and date', function()
+	reset()
+	local r = publish({ rendition('p1', 3240, 2160), rendition('p2', 3240, 2160) })
+	local id, date = Support.parsePublishedId(r[1].recorded)
+	contains(get('images'), '192.0.2.1\t' .. id .. '\t' .. date)
+	equal(#messages, 0)
+	equal(r[1].recorded ~= r[2].recorded, true)
+end)
+
+test('should replace an edited photo and leave other images alone', function()
+	reset('192.0.2.1\tMY_F0001\told\n192.0.2.1\tMY_F0002\tmine\n')
+	local r = rendition('p1', 3240, 2160)
+	r.publishedPhotoId = 'MY_F0002|mine'
+	publish({ r })
+	contains(get('images'), 'MY_F0001\told')
+	equal(get('images'):find('MY_F0002', 1, true), nil)
+	equal(r.recorded ~= 'MY_F0002|mine', true)
+end)
+
+test('should not record a photo the TV refused, and should say why', function()
+	reset(); put('fail', 'The TV refused the request (error -9).')
+	local r = publish({ rendition('p1', 3240, 2160) })
+	equal(r[1].recorded, nil)
+	contains(messages[1].info, 'p1.CR3: The TV refused')
+	contains(messages[1].title, '0 of 1')
+end)
+
+test('should stop after two failures in a row instead of retrying the whole batch', function()
+	reset(); put('fail', 'Could not reach the TV.')
+	publish({ rendition('p1', 3240, 2160), rendition('p2', 3240, 2160), rendition('p3', 3240, 2160) })
+	equal(select(2, get('calls'):gsub('send', '')), 2)
+	contains(messages[1].info, 'Stopped')
+end)
+
+test('should not send anything when the TV is off', function()
+	reset(); put('tvs', LIVING .. '\n')
+	local ok, err = pcall(publish, { rendition('p1', 3240, 2160) })
+	equal(ok, false); contains(err, 'Family')
+	equal(get('images'), '')
+end)
+
+test('should follow a TV whose address changed', function()
+	reset(); put('tvs', 'Family\tM24\t192.0.2.9\n')
+	publish({ rendition('p1', 3240, 2160) })
+	contains(get('images'), '192.0.2.9\t')
+end)
+
+test('should never send to a different TV that took over the address', function()
+	reset(); put('tvs', 'Living\tM18\t192.0.2.1\nFamily\tM24\t192.0.2.2\n')
+	publish({ rendition('p1', 3240, 2160) })
+	contains(get('images'), '192.0.2.2\t')
+	equal(get('images'):find('192.0.2.1\t', 1, true), nil)
+end)
+
+test('should delete removed photos and confirm each one', function()
+	reset('192.0.2.1\tMY_F1\ta\n192.0.2.1\tMY_F2\tb\n192.0.2.1\tMY_F3\tnot mine\n')
+	local done = {}
+	publisher.deletePhotosFromPublishedCollection(settings, { 'MY_F1|a', 'MY_F3|mine', 'MY_F9|gone', 'garbage' }, function(id) done[#done + 1] = id end)
+	equal(table.concat(done, ','), 'MY_F1|a,MY_F3|mine,MY_F9|gone,garbage')
+	equal(get('images'), '192.0.2.1\tMY_F2\tb\n192.0.2.1\tMY_F3\tnot mine')
+end)
+
+test('should not confirm deletes when the TV is off', function()
+	reset(); put('tvs', '')
+	local ok = pcall(publisher.deletePhotosFromPublishedCollection, settings, { 'MY_F1|a' }, function() error('confirmed') end)
+	equal(ok, false)
+end)
+
+local function dialog(props)
+	local controls, observers = { push_button = {} }, {}
+	local factory = setmetatable({}, { __index = function(_, kind)
+		return function(_, args)
+			if kind == 'push_button' then controls.push_button[args.title] = args else controls[kind] = args end
+			return args or 0
+		end
+	end })
+	local store = props
+	local proxy = setmetatable({ addObserver = function(_, key, f) observers[key] = f end }, {
+		__index = store,
+		__newindex = function(t, k, v) local changed = store[k] ~= v; store[k] = v; if changed and observers[k] then observers[k](t, k, v) end end,
+	})
+	publisher.startDialog(proxy)
+	publisher.sectionsForTopOfDialog(factory, proxy)
+	return proxy, controls
+end
+
+test('should set up a TV by finding it', function()
+	reset(); put('tvs', FAMILY .. '\n')
+	local props, controls = dialog({ tv_host = '', tv_name = '', tv_model = '', frame_border = 'blur' })
+	contains(props.LR_cantExportBecause, 'Find')
+	controls.push_button['Find My Frame'].action()
+	equal(props.tv_host, '192.0.2.1'); equal(props.tv_name, 'Family'); equal(props.LR_cantExportBecause, nil)
+end)
+
+test('should let the user pick when there are several TVs', function()
+	reset()
+	local props, controls = dialog({ tv_host = '', tv_name = '', tv_model = '', frame_border = 'blur' })
+	controls.push_button['Find My Frame'].action()
+	equal(props.tv_host, ''); equal(#props.tv_items, 2)
+	props.tv_host = '192.0.2.2'
+	equal(props.tv_name, 'Living'); equal(props.LR_cantExportBecause, nil)
+end)
+
+test('should require a typed address to be tested', function()
+	reset()
+	local props, controls = dialog({ tv_host = '', tv_name = '', tv_model = '', frame_border = 'blur' })
+	props.tv_host = '192.0.2.1'
+	contains(props.LR_cantExportBecause, 'Test')
+	controls.push_button['Test Connection'].action()
+	equal(props.tv_name, 'Family'); equal(props.LR_cantExportBecause, nil)
+	props.tv_host = '192.0.2.77'
+	controls.push_button['Test Connection'].action()
+	contains(props.tv_status, 'Could not reach'); contains(props.LR_cantExportBecause, 'Test')
+end)
+
+test('should offer both services from one plugin', function()
+	local info = dofile('SamsungFrame.lrplugin/Info.lua')
+	equal(#info.LrExportServiceProvider, 2)
+	for _, p in ipairs(info.LrExportServiceProvider) do assert(io.open('SamsungFrame.lrplugin/' .. p.file)):close() end
+	equal(publisher.supportsIncrementalPublish, 'only')
+end)
+
+test('should leave no temporary files behind', function()
+	equal(capture('ls ' .. quote(work) .. ' | grep -cE "^frame-" || true'), '0')
 end)
 
 os.execute('rm -rf ' .. quote(work))

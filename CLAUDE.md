@@ -9,11 +9,15 @@ A Lightroom Classic plugin (macOS only) that prepares photos at exactly 3840 x 2
 | Path | What it is |
 |---|---|
 | `SamsungFrame.lrplugin/` | The plugin, in Lua. `bin/` holds the built helpers and is git-ignored |
-| `SamsungFrame.lrplugin/Support.lua` | Logic with no Lightroom dependencies |
+| `.../FrameExportServiceProvider.lua` | Export to a folder |
+| `.../FramePublishServiceProvider.lua` | Publish to a TV |
+| `.../Renderer.lua` | Shared by both: render settings, borders, running the tools |
+| `.../Support.lua` | Logic with no Lightroom dependencies |
 | `helper/Sources/FrameFitCore/` | Layout, borders, blur, JPEG writing and checking |
-| `helper/Sources/frame-fit/` | Command-line wrapper the plugin runs once per photo |
+| `helper/Sources/FrameTV/` | Finds TVs; uploads, replaces and deletes photos. No UI; also compiles for iOS |
+| `helper/Sources/frame-fit/`, `frame-tv/` | Command-line tools the plugin runs |
 | `helper/Tests/` | Swift Testing suites |
-| `tests/plugin_test.lua` | Runs the plugin against a mock Lightroom SDK with the real helper |
+| `tests/plugin_test.lua` | Runs the plugin against a mock Lightroom SDK, with the real `frame-fit` and `tests/fake_frame_tv.lua` in place of `frame-tv` |
 | `build.sh`, `test.sh` | Build the helpers into the plugin; run every test |
 
 Flow: Lightroom renders a temporary sRGB TIFF, Lua runs `frame-fit <border> <input> <output>`, and the helper writes the JPEG, reopens it to check its size, then moves it into place.
@@ -34,7 +38,10 @@ Flow: Lightroom renders a temporary sRGB TIFF, Lua runs `frame-fit <border> <inp
 - Each connection has its own TV address, border and "On the Frame" collection. Adding, editing and removing photos there adds, replaces and deletes them on the TV when the user clicks Publish.
 - Only delete images this plugin uploaded. Before deleting, both the content ID and the upload date must match what was recorded, in case the TV reuses an ID.
 - Replacing a photo uploads the new version first, then deletes the old one.
-- Never change what is on screen. Upload with matte `none`.
+- Don't change what is on screen, with one exception: if a photo being replaced is showing, show its new version. Upload with matte `none`.
+- Lightroom stores `<content id>|<image date>` as each photo's published ID.
+- A connection remembers its TV's name and model. If the address stops matching, it searches the network, so photos never go to the wrong TV.
+- Each connection has one fixed collection, so a photo can't be on the same TV twice.
 - An upload that times out may have worked, so check the art list before reporting failure or retrying.
 - TV code goes in its own UI-free Swift module that builds for macOS and iOS, because a planned iPhone app will reuse it.
 
@@ -65,6 +72,8 @@ Unofficial and local; firmware updates may break it. Confirmed on a 2018 and a 2
 ## Status
 
 - Done: folder export, borders, README, MIT license, direct upload and delete proven on both upload methods with the Python library.
-- In progress: the Swift TV module, then the Publish Service.
+- Built on `publish-service`: the Swift TV module and the Publish Service. The plugin code has published, replaced and removed photos on a real 2024 Frame, run outside Lightroom.
+- Not yet tested: anything inside Lightroom itself, and the Swift binary upload on a 2018 Frame.
+- Known gap: TVs that issue an access token would ask for permission each time, because tokens aren't stored.
 - Open risk: macOS may block or prompt for local network access when Lightroom runs the helper. Only a test from inside Lightroom can settle it.
 - Not pushed: `publish-service` stays local until the owner has tried it.

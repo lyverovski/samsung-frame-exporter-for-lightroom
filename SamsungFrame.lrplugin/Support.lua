@@ -35,17 +35,61 @@ end
 --- Builds the message shown after an export.
 -- @param failures array of "name: reason" strings
 -- @param enlarged array of photo names
+-- @param leftovers optional array of photos whose old version could not be deleted from the TV
 -- @return string|nil nil when there is nothing worth reporting
-function Support.summary(failures, enlarged)
+function Support.summary(failures, enlarged, leftovers)
 	local parts = {}
 	if #failures > 0 then
-		parts[#parts + 1] = list('Not exported:', failures)
+		parts[#parts + 1] = list('Not done:', failures)
+	end
+	if leftovers and #leftovers > 0 then
+		parts[#parts + 1] = list('Updated, but the old version is still on the TV. Delete it there:', leftovers)
 	end
 	if #enlarged > 0 then
 		parts[#parts + 1] = list('Enlarged to fit, so they may look soft:', enlarged)
 	end
 	if #parts == 0 then return nil end
 	return table.concat(parts, '\n\n')
+end
+
+--- Splits a line of tool output at its tabs, keeping empty fields.
+-- @param line string
+-- @return array of strings
+function Support.fields(line)
+	local fields = {}
+	for field in (line .. '\t'):gmatch('([^\t]*)\t') do
+		fields[#fields + 1] = field
+	end
+	return fields
+end
+
+--- Reads the TVs listed by "frame-tv find".
+-- @param output string
+-- @return array of tables with name, model and host
+function Support.parseTVs(output)
+	local tvs = {}
+	for line in output:gmatch('[^\n]+') do
+		local fields = Support.fields(line)
+		if #fields == 3 then
+			tvs[#tvs + 1] = { name = fields[1], model = fields[2], host = fields[3] }
+		end
+	end
+	return tvs
+end
+
+--- Combines an image's ID and date into the one value Lightroom stores per published photo.
+-- @return string
+function Support.publishedId(id, date)
+	return id .. '|' .. date
+end
+
+--- Reverses publishedId.
+-- @param value string|nil
+-- @return string|nil id, nil if the value did not come from publishedId
+-- @return string|nil date
+function Support.parsePublishedId(value)
+	if type(value) ~= 'string' then return nil end
+	return value:match('^([^|]+)|(.*)$')
 end
 
 return Support
