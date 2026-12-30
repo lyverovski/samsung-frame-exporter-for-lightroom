@@ -1,3 +1,4 @@
+local LrApplication = import 'LrApplication'
 local LrDialogs = import 'LrDialogs'
 local LrErrors = import 'LrErrors'
 local LrTasks = import 'LrTasks'
@@ -10,6 +11,7 @@ local bind = LrView.bind
 
 -- A TV that has just failed twice is probably off, and each attempt can take a while.
 local MAX_FAILURES_IN_A_ROW = 2
+local DEFAULT_COLLECTION_NAME = 'On the Frame'
 
 local provider = {}
 
@@ -19,6 +21,7 @@ provider.exportPresetFields = {
 	{ key = 'tv_name', default = '' },
 	{ key = 'tv_model', default = '' },
 	{ key = 'frame_border', default = 'blur' },
+	{ key = 'collection_name', default = DEFAULT_COLLECTION_NAME },
 }
 provider.hideSections = { 'exportLocation', 'fileNaming', 'fileSettings', 'imageSettings', 'metadata', 'video' }
 provider.allowFileFormats = { 'TIFF' }
@@ -30,15 +33,49 @@ provider.titleForPublishedCollection = 'Photos on the Frame'
 provider.titleForGoToPublishedCollection = 'disable'
 provider.titleForGoToPublishedPhoto = 'disable'
 
+local function collectionName(settings)
+	local name = (settings.collection_name or ''):match('^%s*(.-)%s*$')
+	return name ~= '' and name or DEFAULT_COLLECTION_NAME
+end
+
 --- Gives each TV one fixed collection, so a photo cannot be on the same TV twice.
+-- @param settings table
 -- @return table
-function provider.getCollectionBehaviorInfo()
+function provider.getCollectionBehaviorInfo(settings)
 	return {
-		defaultCollectionName = 'On the Frame',
+		defaultCollectionName = collectionName(settings),
 		defaultCollectionCanBeDeleted = false,
 		canAddCollection = false,
 		maxCollectionSetDepth = 0,
 	}
+end
+
+-- Lightroom does not let people rename a service's built-in collection, but a plug-in can.
+local function renameCollection(settings, info)
+	LrTasks.startAsyncTask(function()
+		local name = collectionName(settings)
+		-- There is only ever one, because canAddCollection is false.
+		local collection = info.publishService:getChildCollections()[1]
+		if collection and collection:getName() ~= name then
+			LrApplication.activeCatalog():withWriteAccessDo('Rename Published Collection', function()
+				collection:setName(name)
+			end, { timeout = 10 })
+		end
+	end)
+end
+
+--- Names the collection when a connection is created.
+-- @param settings table
+-- @param info table with the publishService
+function provider.didCreateNewPublishService(settings, info)
+	renameCollection(settings, info)
+end
+
+--- Renames the collection when a connection's settings are saved.
+-- @param settings table
+-- @param info table with the publishService
+function provider.didUpdatePublishService(settings, info)
+	renameCollection(settings, info)
 end
 
 --- Republishes only after visual edits, because metadata never reaches the TV.
@@ -184,6 +221,10 @@ function provider.sectionsForTopOfDialog(f, propertyTable)
 			f:row {
 				label 'Border:',
 				f:popup_menu { value = bind 'frame_border', items = Renderer.BORDERS },
+			},
+			f:row {
+				label 'Collection name:',
+				f:edit_field { value = bind 'collection_name', width_in_chars = 34 },
 			},
 			f:static_text { title = 'The TV must be in Art Mode when you publish. Photos already on it are never touched.' },
 		},

@@ -43,6 +43,8 @@ To reuse your settings, click **Add** under the preset list in the Export dialog
 2. Click **Find My Frame**, or type the TV's address and click **Test Connection**. macOS may ask whether Lightroom can access devices on your local network; allow it.
 3. Drag photos into the connection's **On the Frame** collection, put the TV in Art Mode, and click **Publish**.
 
+With more than one TV, change **Collection name** in each connection's settings to tell them apart.
+
 Publishing again uploads photos you've edited and removes photos you've taken out of the collection. The plugin only deletes images it published itself.
 
 If you delete a photo using the TV, Lightroom won't know, and will still show it as published.

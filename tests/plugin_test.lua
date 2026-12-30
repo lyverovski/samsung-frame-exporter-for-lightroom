@@ -42,7 +42,11 @@ local work = capture('mktemp -d')
 -- Mock SDK ------------------------------------------------------------------
 
 local messages = {}
+local canWrite = false
 local modules = {
+	LrApplication = { activeCatalog = function()
+		return { withWriteAccessDo = function(_, title, body) assert(type(title) == 'string'); canWrite = true; body(); canWrite = false end }
+	end },
 	LrDialogs = { message = function(title, info, style) messages[#messages + 1] = { title = title, info = info, style = style } end },
 	LrErrors = { throwUserError = function(text) error(text, 0) end },
 	LrFileUtils = {
@@ -380,6 +384,27 @@ test('should require a typed address to be tested', function()
 	props.tv_host = '192.0.2.77'
 	controls.push_button['Test Connection'].action()
 	contains(props.tv_status, 'Could not reach'); contains(props.LR_cantExportBecause, 'Test')
+end)
+
+test('should name the collection as set in the connection', function()
+	local renamed = 0
+	local collection = { name = 'On the Frame' }
+	function collection:getName() return self.name end
+	function collection:setName(name) assert(canWrite); renamed = renamed + 1; self.name = name; return true end
+	local info = { publishService = { getChildCollections = function() return { collection } end } }
+
+	publisher.didCreateNewPublishService({ collection_name = '  Den  ' }, info)
+	equal(collection.name, 'Den')
+	publisher.didUpdatePublishService({ collection_name = 'Den' }, info)
+	equal(renamed, 1)
+	publisher.didUpdatePublishService({ collection_name = 'Hall' }, info)
+	equal(collection.name, 'Hall')
+	-- Blank, and connections made before the setting existed
+	publisher.didUpdatePublishService({ collection_name = ' ' }, info)
+	equal(collection.name, 'On the Frame')
+	publisher.didUpdatePublishService({}, info)
+	equal(collection.name, 'On the Frame')
+	equal(publisher.getCollectionBehaviorInfo({ collection_name = 'Den' }).defaultCollectionName, 'Den')
 end)
 
 test('should offer both services from one plugin', function()

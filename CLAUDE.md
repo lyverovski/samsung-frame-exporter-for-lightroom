@@ -41,7 +41,7 @@ Flow: Lightroom renders a temporary sRGB TIFF, Lua runs `frame-fit <border> <inp
 - Don't change what is on screen, with one exception: if a photo being replaced is showing, show its new version. Upload with matte `none`.
 - Lightroom stores `<content id>|<image date>` as each photo's published ID.
 - A connection remembers its TV's name and model. If the address stops matching, it searches the network, so photos never go to the wrong TV.
-- Each connection has one fixed collection, so a photo can't be on the same TV twice.
+- Each connection has one fixed collection, so a photo can't be on the same TV twice. Lightroom won't let users rename it, so the plugin does, from the **Collection name** setting.
 - An upload that times out may have worked, so check the art list before reporting failure or retrying.
 - TV code goes in its own UI-free Swift module that builds for macOS and iOS, because a planned iPhone app will reuse it.
 
@@ -73,7 +73,7 @@ Unofficial and local; firmware updates may break it. Confirmed on a 2018 and a 2
 
 - Done: folder export, borders, README, MIT license, direct upload and delete proven on both upload methods with the Python library.
 - Built on `publish-service`: the Swift TV module and the Publish Service. The plugin code has published, replaced and removed photos on a real 2024 Frame, run outside Lightroom.
-- Not yet tested: anything inside Lightroom itself, and the Swift binary upload on a 2018 Frame.
+- The owner confirmed publishing works inside Lightroom, so macOS local network access is not a blocker.
+- Not yet tested: the Swift binary upload on a 2018 Frame, and renaming the collection inside Lightroom.
 - Known gap: TVs that issue an access token would ask for permission each time, because tokens aren't stored.
-- Open risk: macOS may block or prompt for local network access when Lightroom runs the helper. Only a test from inside Lightroom can settle it.
-- Not pushed: `publish-service` stays local until the owner has tried it.
+- Not pushed: `publish-service` stays local until the owner says to push.
