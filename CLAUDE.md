@@ -51,7 +51,7 @@ Lua is the only language Lightroom plugins can use, and its SDK can't edit pixel
 - A connection remembers its TV's name and model. If the address stops matching, it searches the network, so photos never go to the wrong TV.
 - Each connection has one fixed collection, so a photo can't be on the same TV twice. Lightroom won't let users rename it, so the plugin does, from the **Collection name** setting.
 - An upload that times out may have worked, so check the art list before reporting failure or retrying.
-- TV code goes in its own UI-free Swift module that builds for macOS and iOS, because a planned iPhone app will reuse it.
+- TV code goes in its own UI-free Swift module that builds for macOS and iOS. It was kept separate for an iPhone app that has since been dropped.
 
 ## Considered and ruled out
 
@@ -61,6 +61,7 @@ Don't propose these again unless the owner brings them up.
 - **An export preset instead of a plugin.** Presets can resize but can't add canvas.
 - **One connection serving several TVs.** Lightroom's separate connections already do this better.
 - **A picture in the README,** for now.
+- **An iPhone app** for sending photos from the share sheet. The owner decided against it.
 
 ## Samsung art protocol
 
@@ -117,4 +118,4 @@ Known gaps, none of them urgent:
 - What happens to photos on the TV when a whole connection is deleted in Lightroom hasn't been tested.
 - Frames other than 2018 and 2024 are untested.
 
-Next: a separate iPhone app that reuses `FrameFitCore` and `FrameTV`. `helper/Package.swift` sits in a subfolder, so it can't yet be used as a remote Swift package. If this code changes for the app, keep the plugin working.
+Nothing is planned next.
