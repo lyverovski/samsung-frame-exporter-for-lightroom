@@ -85,7 +85,7 @@ Unofficial and local; firmware updates may break it. Confirmed on a 2018 and a 2
 - `./test.sh` must pass before committing. It needs Xcode and `lua`.
 - Plugin Lua must be valid Lua 5.1, although the tests run on a newer version.
 - After Lua changes, use **Reload Plug-in** in Lightroom's Plug-in Manager.
-- Commit locally after each piece of work, but push only when the owner says so. Before pushing, search the outgoing commits for private details.
+- Commit locally after each piece of work, but push only when the owner says so. On the owner's Mac, a global pre-push hook checks outgoing commits for private details and secrets. If it stops a push, show the owner what it found; never bypass it. On any other machine, search the commits by hand.
 - Automated tests never contact a real TV. Keep it that way.
 - Copying to FAT32 or exFAT can create hidden `._*.jpg` files for photos opened on the Mac. `dot_clean -m /Volumes/<stick>` removes them.
 
@@ -118,4 +118,6 @@ Known gaps, none of them urgent:
 - What happens to photos on the TV when a whole connection is deleted in Lightroom hasn't been tested.
 - Frames other than 2018 and 2024 are untested.
 
-Nothing is planned next.
+Not done yet: an independent review of the published code (`/code-review` or `/security-review` in a fresh session).
+
+No features are planned.
