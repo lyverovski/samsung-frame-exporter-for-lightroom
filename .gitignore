@@ -3,3 +3,4 @@
 SamsungFrame.lrplugin/bin/
 samples/
 CLAUDE.local.md
+.claude/settings.local.json
