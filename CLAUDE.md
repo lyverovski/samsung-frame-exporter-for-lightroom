@@ -2,7 +2,7 @@
 
 A Lightroom Classic plugin (macOS only) that prepares photos at exactly 3840 x 2160 and publishes them straight to Samsung Frame TVs, or exports them to a folder.
 
-**State:** finished and in daily use. v1.1.0 is public at https://github.com/lyverovski/samsung-frame-publisher-for-lightroom, and no work is in progress. See Status for known gaps.
+**State:** finished and in daily use. v1.1.1 is public at https://github.com/lyverovski/samsung-frame-publisher-for-lightroom, and no work is in progress. See Status for known gaps.
 
 The repo was renamed from "exporter" to "publisher", but the local folder keeps its old name because Lightroom loads the plugin from that path. Don't move or rename it.
 
@@ -123,6 +123,6 @@ Known gaps, none of them urgent:
 - If another device uploads at the same moment and the TV omits the request ID, or our upload times out, that image could be recorded as ours.
 - Any certificate from the TV's address is accepted, so someone on the local network could pose as the TV.
 
-The published code was reviewed on 2026-12-31. The fixes passed the automated tests, and the owner confirmed the plugin works in Lightroom with them. They came after v1.1.0 and aren't in a tagged release yet.
+The published code was reviewed on 2026-12-31. The fixes passed the automated tests, and the owner confirmed the plugin works in Lightroom with them. They were released as v1.1.1.
 
 No features are planned.
