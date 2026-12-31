@@ -2,6 +2,7 @@
 --   tvs     one "name<TAB>model<TAB>host" line per TV that is switched on
 --   images  one "host<TAB>id<TAB>date" line per stored image
 --   fail    optional; its text is the error for every send and replace
+--   silent  optional; if it has text, send and replace succeed but print nothing
 --   calls   a log of the commands received
 local root, command, host = arg[1], arg[2], arg[3]
 
@@ -18,7 +19,7 @@ local function remove(id, date)
 	local kept, outcome = {}, 'gone'
 	for _, line in ipairs(lines('images')) do
 		local h, i, d = line:match('^(.-)\t(.-)\t(.*)$')
-		if h == host and i == id then outcome = d == date and 'deleted' or 'different' end
+		if h == host and i == id then outcome = d == date and 'deleted' or date == '' and 'unverified' or 'different' end
 		if not (h == host and i == id and d == date) then kept[#kept + 1] = line end
 	end
 	local f = assert(io.open(root .. '/images', 'w'))
@@ -41,6 +42,7 @@ if command == 'find' then
 	for _, tv in ipairs(lines('tvs')) do print(tv) end
 	return
 end
+local print = lines('silent')[1] and command ~= 'check' and function() end or print
 local tv
 for _, line in ipairs(lines('tvs')) do
 	if line:match('[^\t]*$') == host then tv = line end

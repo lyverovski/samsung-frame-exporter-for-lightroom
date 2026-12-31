@@ -96,6 +96,7 @@ local function check(host)
 	local ok, output = Renderer.run('frame-tv', 'check', host)
 	if not ok then return nil, output end
 	local fields = Support.fields(output)
+	if #fields < 3 then return nil, 'The frame-tv helper gave no result.' end
 	return { name = fields[1], model = fields[2], host = host }
 end
 
@@ -113,6 +114,9 @@ local function currentHost(settings)
 		for _, found in ipairs(Support.parseTVs(output)) do
 			if isOurs(found) and check(found.host) then return found.host end
 		end
+	end
+	if tv and tv.model == settings.tv_model then
+		reason = string.format('The TV at its address is now called "%s". If you renamed it, open this connection\'s settings, click Test Connection and save.', tv.name)
 	end
 	LrErrors.throwUserError(string.format('Nothing was changed on "%s". %s', settings.tv_name,
 		reason or 'Another TV is using its address, and it could not be found elsewhere on the network.'))
@@ -238,7 +242,7 @@ end
 -- @return string|nil reason for a failure
 -- @return boolean|nil true if the failure came from the TV
 local function send(input, host, border, publishedId)
-	local jpeg = Renderer.temporaryPath('frame-photo.jpg')
+	local jpeg = Renderer.temporaryPath('frame-photo', 'jpg')
 	local ok, output = Renderer.run('frame-fit', border, input, jpeg)
 	if not ok then return nil, output, false end
 
@@ -251,7 +255,8 @@ local function send(input, host, border, publishedId)
 	Renderer.discard(jpeg)
 	if not ok then return nil, output, true end
 	local fields = Support.fields(output)
-	return Support.publishedId(fields[1], fields[2] or ''), fields[3] == 'failed' and 'old version' or nil
+	if fields[1] == '' then return nil, 'The frame-tv helper gave no result, so the photo may be on the TV already.', true end
+	return Support.publishedId(fields[1], fields[2] or ''), Support.isLeftBehind(fields[3]) and 'old version' or nil
 end
 
 --- Sends new and edited photos to the TV as Lightroom finishes rendering them.
@@ -309,13 +314,20 @@ end
 -- @param deletedCallback function called with each ID that is dealt with
 function provider.deletePhotosFromPublishedCollection(settings, publishedIds, deletedCallback)
 	local host = currentHost(settings)
+	local leftBehind = 0
 	for _, publishedId in ipairs(publishedIds) do
 		local id, date = Support.parsePublishedId(publishedId)
 		if id then
-			local ok, reason = Renderer.run('frame-tv', 'delete', host, id, date)
-			if not ok then LrErrors.throwUserError(string.format('Could not remove a photo from "%s". %s', settings.tv_name, reason)) end
+			local ok, result = Renderer.run('frame-tv', 'delete', host, id, date)
+			if not ok then LrErrors.throwUserError(string.format('Could not remove a photo from "%s". %s', settings.tv_name, result)) end
+			if Support.isLeftBehind(result) then leftBehind = leftBehind + 1 end
 		end
+		-- Confirmed even if left behind, because trying again would never succeed.
 		deletedCallback(publishedId)
+	end
+	if leftBehind > 0 then
+		LrDialogs.message(string.format('%d removed photo%s may still be on %s', leftBehind, leftBehind == 1 and '' or 's', settings.tv_name),
+			'The TV never gave an upload date, so the plugin could not be sure which image to delete. Delete it there.', 'warning')
 	end
 end
 

@@ -3,6 +3,7 @@
 local LrFileUtils = import 'LrFileUtils'
 local LrPathUtils = import 'LrPathUtils'
 local LrTasks = import 'LrTasks'
+local LrUUID = import 'LrUUID'
 
 local Support = require 'Support'
 
@@ -40,10 +41,13 @@ function Renderer.forceSettings(settings)
 end
 
 --- Returns an unused path in the temporary folder.
--- @param name file name with an extension
+-- The name is unique even before the file exists, because two connections can publish at once.
+-- @param stem start of the file name
+-- @param extension string without a dot
 -- @return string
-function Renderer.temporaryPath(name)
-	return LrFileUtils.chooseUniqueFileName(LrPathUtils.child(LrPathUtils.getStandardFilePath('temp'), name))
+function Renderer.temporaryPath(stem, extension)
+	local name = string.format('%s-%s.%s', stem, LrUUID.generateUUID(), extension)
+	return LrPathUtils.child(LrPathUtils.getStandardFilePath('temp'), name)
 end
 
 --- Deletes a temporary file if it exists.
@@ -69,8 +73,8 @@ function Renderer.run(tool, ...)
 	for _, argument in ipairs { ... } do
 		words[#words + 1] = Support.shellQuote(argument)
 	end
-	local out = Renderer.temporaryPath('frame-output.txt')
-	local err = Renderer.temporaryPath('frame-errors.txt')
+	local out = Renderer.temporaryPath('frame-output', 'txt')
+	local err = Renderer.temporaryPath('frame-errors', 'txt')
 	local status = LrTasks.execute(string.format('%s > %s 2> %s',
 		table.concat(words, ' '), Support.shellQuote(out), Support.shellQuote(err)))
 

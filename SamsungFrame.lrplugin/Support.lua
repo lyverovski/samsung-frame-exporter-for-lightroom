@@ -77,6 +77,14 @@ function Support.parseTVs(output)
 	return tvs
 end
 
+--- Reports whether an old image may still be on the TV after trying to delete it.
+-- "different" is not included: the TV has given the ID to another image, so ours is gone.
+-- @param outcome what frame-tv said happened to the image
+-- @return boolean
+function Support.isLeftBehind(outcome)
+	return outcome == 'failed' or outcome == 'unverified'
+end
+
 --- Combines an image's ID and date into the one value Lightroom stores per published photo.
 -- @return string
 function Support.publishedId(id, date)

@@ -43,6 +43,7 @@ local work = capture('mktemp -d')
 
 local messages = {}
 local canWrite = false
+local uuids = 0
 local modules = {
 	LrApplication = { activeCatalog = function()
 		return { withWriteAccessDo = function(_, title, body) assert(type(title) == 'string'); canWrite = true; body(); canWrite = false end }
@@ -80,6 +81,7 @@ local modules = {
 		end,
 		startAsyncTask = function(body) body() end,
 	},
+	LrUUID = { generateUUID = function() uuids = uuids + 1; return 'uuid' .. uuids end },
 	LrView = { bind = function(x) return x end, share = function(x) return x end },
 }
 function import(name) return assert(modules[name], 'unmocked module ' .. name) end
@@ -247,7 +249,7 @@ local function put(name, text)
 end
 local function get(name) return capture('cat ' .. quote(work .. '/tv/' .. name) .. ' 2>/dev/null') end
 local function reset(images)
-	put('tvs', FAMILY .. '\n' .. LIVING .. '\n'); put('images', images or ''); put('fail', ''); put('calls', '')
+	put('tvs', FAMILY .. '\n' .. LIVING .. '\n'); put('images', images or ''); put('fail', ''); put('silent', ''); put('calls', '')
 end
 local settings = { tv_host = '192.0.2.1', tv_name = 'Family', tv_model = 'M24', frame_border = 'blur' }
 
@@ -323,6 +325,65 @@ test('should never send to a different TV that took over the address', function(
 	publish({ rendition('p1', 3240, 2160) })
 	contains(get('images'), '192.0.2.2\t')
 	equal(get('images'):find('192.0.2.1\t', 1, true), nil)
+end)
+
+test('should keep two connections apart when they publish at the same time', function()
+	reset()
+	local a, b = rendition('A', 3240, 2160), rendition('B', 3240, 2160)
+	local execute = modules.LrTasks.execute
+	-- Lightroom lets other tasks run before a command has created its files.
+	modules.LrTasks.execute = function(cmd) coroutine.yield(); return execute(cmd) end
+	local tasks = {
+		coroutine.create(function() publish({ a }) end),
+		coroutine.create(function() publish({ b }, { tv_host = '192.0.2.2', tv_name = 'Living', tv_model = 'M18' }) end),
+	}
+	local problem
+	while coroutine.status(tasks[1]) ~= 'dead' or coroutine.status(tasks[2]) ~= 'dead' do
+		for _, task in ipairs(tasks) do
+			if coroutine.status(task) ~= 'dead' then
+				local ok, err = coroutine.resume(task)
+				if not ok then problem = err end
+			end
+		end
+	end
+	modules.LrTasks.execute = execute
+	equal(problem, nil); equal(#messages, 0)
+	contains(get('images'), '192.0.2.1\t' .. a.recorded:gsub('|', '\t'))
+	contains(get('images'), '192.0.2.2\t' .. b.recorded:gsub('|', '\t'))
+end)
+
+test('should report a failure when the tool gives no result', function()
+	reset(); put('silent', 'yes')
+	local r = publish({ rendition('p1', 324, 216) })
+	equal(r[1].recorded, nil)
+	contains(messages[1].info, 'p1.CR3: ')
+end)
+
+test('should say when an old version of unknown date is left on the TV', function()
+	reset('192.0.2.1\tMY_F0002\tmine\n')
+	local r = rendition('p1', 3840, 2160)
+	r.publishedPhotoId = 'MY_F0002|'
+	publish({ r })
+	contains(messages[1].info, 'old version is still on the TV')
+	contains(get('images'), 'MY_F0002')
+end)
+
+test('should say when a removed photo of unknown date is left on the TV', function()
+	reset('192.0.2.1\tMY_F1\ta\n')
+	messages = {}
+	local done = {}
+	publisher.deletePhotosFromPublishedCollection(settings, { 'MY_F1|' }, function(id) done[#done + 1] = id end)
+	equal(done[1], 'MY_F1|'); equal(#messages, 1)
+	contains(messages[1].info, 'Delete it there'); contains(messages[1].title, 'Family')
+	contains(get('images'), 'MY_F1')
+end)
+
+test('should explain what to do when the TV has been renamed', function()
+	reset(); put('tvs', 'Den\tM24\t192.0.2.1\n')
+	local ok, err = pcall(publish, { rendition('p1', 324, 216) })
+	equal(ok, false)
+	contains(err, 'now called "Den"'); contains(err, 'Test Connection')
+	equal(get('images'), '')
 end)
 
 test('should delete removed photos and confirm each one', function()

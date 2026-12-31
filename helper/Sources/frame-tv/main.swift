@@ -11,7 +11,7 @@ let usage = """
 	  frame-tv check <host>                            name, model and art version of one Frame
 	  frame-tv send <host> <photo.jpg>                 new image's id and date
 	  frame-tv replace <host> <photo.jpg> <id> <date>  new image's id and date, and the old one's fate
-	  frame-tv delete <host> <id> <date>               deleted, gone or different
+	  frame-tv delete <host> <id> <date>               deleted, gone, different or unverified
 	"""
 
 func fail(_ message: String, code: Int32) -> Never {

@@ -33,6 +33,27 @@ private func client(_ tv: FakeTV) throws -> FrameTVClient {
 		#expect(await tv.uploadedBytes.count == 1)
 	}
 
+	@Test("should look up a confirmed photo again when the first list fails")
+	func listFailsOnce() async throws {
+		let image = try await client(FakeTV(.init(listsRefusedAfterUpload: 1))).upload(photo)
+		#expect(image == ArtImage(id: "MY_F0101", date: "2026:12:30 11:00:00"))
+	}
+
+	@Test("should keep the id of a confirmed photo even if the TV never lists it")
+	func listKeepsFailing() async throws {
+		let image = try await client(FakeTV(.init(listsRefusedAfterUpload: .max))).upload(photo)
+		#expect(image == ArtImage(id: "MY_F0101", date: ""))
+	}
+
+	@Test("should say that the old version was left when its date is unknown")
+	func replaceWithoutDate() async throws {
+		let tv = FakeTV(.init(omitsDates: true))
+		let client = try client(tv)
+		let first = try await client.upload(photo)
+		#expect(try await client.replace(first, with: photo).old == .unverified)
+		#expect(await tv.images.count == 3)
+	}
+
 	@Test("should report an upload that never arrived")
 	func lost() async throws {
 		let tv = FakeTV(.init(confirmsUploads: false, storesUploads: false))
@@ -67,11 +88,12 @@ private func client(_ tv: FakeTV) throws -> FrameTVClient {
 	}
 
 	@Test("should never delete an image it cannot identify", arguments: [
-		ArtImage(id: "MY_F0001", date: "2026:12:30 11:00:00"), ArtImage(id: "MY_F0001", date: ""),
+		(ArtImage(id: "MY_F0001", date: "2026:12:30 11:00:00"), FrameTVClient.DeleteOutcome.differentImage),
+		(ArtImage(id: "MY_F0001", date: ""), .unverified),
 	])
-	func keepsOthers(image: ArtImage) async throws {
+	func keepsOthers(image: ArtImage, outcome: FrameTVClient.DeleteOutcome) async throws {
 		let tv = FakeTV()
-		#expect(try await client(tv).delete(image) == .differentImage)
+		#expect(try await client(tv).delete(image) == outcome)
 		#expect(await tv.images == [existing])
 		#expect(await !tv.received.contains("delete_image_list"))
 	}

@@ -21,6 +21,8 @@ public actor FrameTVClient {
 		case alreadyGone = "gone"
 		/// The TV's image is not the one that was uploaded, so it was left alone.
 		case differentImage = "different"
+		/// The upload date was never learned, so the image could not be identified and was left alone.
+		case unverified
 	}
 
 	private struct TimedOut: Error {}
@@ -72,14 +74,14 @@ public actor FrameTVClient {
 
 	/// Uploads a photo without showing it.
 	/// - Parameter jpeg: A finished 3840 x 2160 JPEG.
-	/// - Returns: The stored image, to keep for replacing or deleting it later.
-	/// - Throws: `FrameTVError`. When it throws, the photo was not found on the TV.
+	/// - Returns: The stored image, to keep for replacing or deleting it later. Its date is empty if the TV never gave one.
+	/// - Throws: `FrameTVError`, but never once the TV has confirmed the photo.
 	public func upload(_ jpeg: Data) async throws -> ArtImage {
 		let isLegacy = (Int(try await artVersion().prefix { $0 != "." }) ?? 2) < 2
 		let before = Set(try await images().map(\.id))
+		let id: String
 		do {
-			let id = isLegacy ? try await uploadBinary(jpeg) : try await uploadOverSocket(jpeg)
-			return try await find { $0.first { $0.id == id } } ?? ArtImage(id: id, date: "")
+			id = isLegacy ? try await uploadBinary(jpeg) : try await uploadOverSocket(jpeg)
 		} catch let error as FrameTVError where error != .notInArtMode && error != .unreachable {
 			throw error
 		} catch {
@@ -92,6 +94,7 @@ public actor FrameTVClient {
 			guard let added else { throw FrameTVError.uploadNotConfirmed }
 			return added
 		}
+		return await confirmed(id)
 	}
 
 	/// Uploads a new version of a photo, then deletes the old one.
@@ -115,8 +118,9 @@ public actor FrameTVClient {
 	/// - Throws: `FrameTVError.deleteNotConfirmed` if the TV still lists it afterwards.
 	public func delete(_ image: ArtImage) async throws -> DeleteOutcome {
 		guard let stored = try await images().first(where: { $0.id == image.id }) else { return .alreadyGone }
+		guard !image.date.isEmpty else { return .unverified }
 		// "MY" marks the owner's own photos; anything else came from the Art Store.
-		guard image.id.hasPrefix("MY"), !image.date.isEmpty, stored == image else { return .differentImage }
+		guard image.id.hasPrefix("MY"), stored == image else { return .differentImage }
 		try await send("delete_image_list", ["content_id_list": [["content_id": image.id]]])
 		// Some TVs send no reply to a delete, so check the list instead.
 		guard try await find({ $0.contains(image) ? nil : true }) != nil else { throw FrameTVError.deleteNotConfirmed }
@@ -158,6 +162,19 @@ public actor FrameTVClient {
 			return try await Self.reply(to: id, event: "image_added", on: channel)
 		}
 		return try contentID(reply)
+	}
+
+	/// Looks up the date of a photo the TV has confirmed, reconnecting once if that fails.
+	/// Never throws, because losing the ID would leave an image on the TV that nothing can remove.
+	private func confirmed(_ id: String) async -> ArtImage {
+		for _ in 0..<2 {
+			do {
+				return try await find { $0.first { $0.id == id && !$0.date.isEmpty } } ?? ArtImage(id: id, date: "")
+			} catch {
+				close()
+			}
+		}
+		return ArtImage(id: id, date: "")
 	}
 
 	private func contentID(_ reply: ArtReply) throws -> String {

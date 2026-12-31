@@ -12,6 +12,9 @@ actor FakeTV: ArtTransport {
 		var ignoresDeletes = false
 		var channelEvent = "ms.channel.ready"
 		var omitsUploadID = false
+		/// How many image lists to refuse once a photo has been stored.
+		var listsRefusedAfterUpload = 0
+		var omitsDates = false
 	}
 
 	private let options: Options
@@ -22,6 +25,7 @@ actor FakeTV: ArtTransport {
 	private(set) var connections = 0
 	private var pendingUpload: (id: String, channel: FakeChannel)?
 	private var nextNumber = 100
+	private var listsRefused = 0
 
 	init(_ options: Options = Options(), images: [ArtImage] = [ArtImage(id: "MY_F0001", date: "2020:01:01 00:00:00")]) {
 		self.options = options
@@ -63,8 +67,12 @@ actor FakeTV: ArtTransport {
 		case "get_current_artwork":
 			reply(["event": "current_artwork", "content_id": current], id, channel)
 		case "get_content_list":
+			if !uploadedBytes.isEmpty, listsRefused < options.listsRefusedAfterUpload {
+				listsRefused += 1
+				return fail(id, on: channel)
+			}
 			// Real TVs repeat images that are in several categories.
-			let list = (images + images.prefix(1)).map { ["content_id": $0.id, "image_date": $0.date, "category_id": "MY-C0002"] }
+			let list = (images + images.prefix(1)).map { ["content_id": $0.id, "image_date": options.omitsDates ? "" : $0.date, "category_id": "MY-C0002"] }
 			let text = String(decoding: try! JSONSerialization.data(withJSONObject: list), as: UTF8.self)
 			reply(["event": "content_list", "content_list": text], id, channel)
 		case "send_image":
