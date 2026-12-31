@@ -44,7 +44,9 @@ Lua is the only language Lightroom plugins can use, and its SDK can't edit pixel
 
 - One plugin, one Lightroom publish connection per TV. No multi-TV logic inside a connection.
 - Each connection has its own TV address, border and "On the Frame" collection. Adding, editing and removing photos there adds, replaces and deletes them on the TV when the user clicks Publish.
-- Only delete images this plugin uploaded. Before deleting, both the content ID and the upload date must match what was recorded, in case the TV reuses an ID.
+- Only delete images this plugin uploaded. Before deleting, both the content ID and the upload date must match what was recorded, in case the TV reuses an ID. If the date was never learned, leave the image and tell the user.
+- Once a TV confirms an upload, always return its ID, even if the art list can't be read afterwards.
+- Connections may publish at the same time, so temporary file names must be unique before the file exists.
 - Replacing a photo uploads the new version first, then deletes the old one.
 - Don't change what is on screen, with one exception: if a photo being replaced is showing, show its new version. Upload with matte `none`.
 - Lightroom stores `<content id>|<image date>` as each photo's published ID.
@@ -117,7 +119,10 @@ Known gaps, none of them urgent:
 - Photos deleted using the TV still show as published in Lightroom.
 - What happens to photos on the TV when a whole connection is deleted in Lightroom hasn't been tested.
 - Frames other than 2018 and 2024 are untested.
+- Two Frames with the same name and model can't be told apart. A unique device ID from the TV's information page might fix this.
+- If another device uploads at the same moment and the TV omits the request ID, or our upload times out, that image could be recorded as ours.
+- Any certificate from the TV's address is accepted, so someone on the local network could pose as the TV.
 
-Not done yet: an independent review of the published code (`/code-review` or `/security-review` in a fresh session).
+The published code was reviewed on 2026-12-31. The fixes passed the automated tests, but haven't been confirmed in Lightroom or on a real TV.
 
 No features are planned.

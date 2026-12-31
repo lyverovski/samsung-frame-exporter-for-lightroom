@@ -50,6 +50,7 @@ When you publish again, the plugin uploads new photos, replaces ones you've edit
 ### What it does to your TV
 
 - It only deletes images it published itself. Before deleting, it checks both the image's ID and its upload date.
+- If the TV never gave an upload date for an image, the plugin leaves it alone and tells you to delete it there.
 - It doesn't change what's on screen, unless you update the photo that's showing. Then the new version takes its place.
 - It checks the TV's name and model before sending, so photos don't go to the wrong TV if addresses change.
 - If you delete a published photo using the TV, Lightroom won't know, and will still show it as published.
