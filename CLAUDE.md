@@ -123,6 +123,6 @@ Known gaps, none of them urgent:
 - If another device uploads at the same moment and the TV omits the request ID, or our upload times out, that image could be recorded as ours.
 - Any certificate from the TV's address is accepted, so someone on the local network could pose as the TV.
 
-The published code was reviewed on 2026-12-31. The fixes passed the automated tests, but haven't been confirmed in Lightroom or on a real TV.
+The published code was reviewed on 2026-12-31. The fixes passed the automated tests, and the owner confirmed the plugin works in Lightroom with them. They came after v1.1.0 and aren't in a tagged release yet.
 
 No features are planned.
