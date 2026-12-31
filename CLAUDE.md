@@ -2,6 +2,10 @@
 
 A Lightroom Classic plugin (macOS only) that prepares photos at exactly 3840 x 2160 and publishes them straight to Samsung Frame TVs, or exports them to a folder.
 
+**State:** finished and in daily use. v1.1.0 is public at https://github.com/lyverovski/samsung-frame-publisher-for-lightroom, and no work is in progress. See Status for known gaps.
+
+The repo was renamed from "exporter" to "publisher", but the local folder keeps its old name because Lightroom loads the plugin from that path. Don't move or rename it.
+
 `CLAUDE.local.md` (git-ignored) holds the owner's TVs, addresses and test history. **This repo is public:** never commit TV addresses, tokens, room names or photos.
 
 ## Layout
@@ -20,17 +24,20 @@ A Lightroom Classic plugin (macOS only) that prepares photos at exactly 3840 x 2
 | `tests/plugin_test.lua` | Runs the plugin against a mock Lightroom SDK, with the real `frame-fit` and `tests/fake_frame_tv.lua` in place of `frame-tv` |
 | `build.sh`, `test.sh` | Build the helpers into the plugin; run every test |
 
-Flow: Lightroom renders a temporary sRGB TIFF, Lua runs `frame-fit <border> <input> <output>`, and the helper writes the JPEG, reopens it to check its size, then moves it into place.
+Flow: Lightroom renders a temporary sRGB TIFF, Lua runs `frame-fit <border> <input> <output>`, and the helper writes the JPEG, reopens it to check its size, then moves it into place. When publishing, Lua then runs `frame-tv send` or `replace` with that JPEG, and `frame-tv delete` for removed photos. Run `frame-tv` with no arguments for its usage.
+
+Lua is the only language Lightroom plugins can use, and its SDK can't edit pixels, hence the Swift tools.
 
 ## Settled decisions
 
 - Output is exactly 3840 x 2160, baseline sRGB JPEG, quality 0.95. Never stretch; centre and pad. If the borders total 4 px or fewer, fill and trim instead. Enlarge small photos and list them afterwards.
-- The default border is an enlarged, blurred copy of the photo (sigma 70) at 50% opacity over black, or over white when the median L* is 80 or more. The owner tuned these values by eye; don't change them unasked.
+- The default border is an enlarged, blurred copy of the photo (sigma 70) at 50% opacity over black, or over white when the median L* is 80 or more. The owner tuned these by eye (blur down from 120, white cutoff up from 50 because most photos look better on black); don't change them unasked.
 - Solid auto, black and white borders stay available.
 - Existing files are never overwritten. Metadata is not copied to the JPEG.
 - The helper does its own fitting, because some Lightroom versions reportedly ignore `updateExportSettings`.
 - Keep `LrToolkitIdentifier` as it is, despite the old "exporter" name. Lightroom ties existing publish connections to it.
 - No third-party packages. Swift uses Apple frameworks only.
+- Keep the connection name `Frame Exporter` in `NetworkTransport.swift`. TVs remember approval by device, so a new name may prompt again.
 - Folder export stays, for USB. There is no "send to TV" option in Export; that is what Publish is for.
 
 ## Publish Service design
@@ -46,13 +53,23 @@ Flow: Lightroom renders a temporary sRGB TIFF, Lua runs `frame-fit <border> <inp
 - An upload that times out may have worked, so check the art list before reporting failure or retrying.
 - TV code goes in its own UI-free Swift module that builds for macOS and iOS, because a planned iPhone app will reuse it.
 
+## Considered and ruled out
+
+Don't propose these again unless the owner brings them up.
+
+- **Intel or Windows builds, or a signed download.** The plugin stays build-from-source.
+- **An export preset instead of a plugin.** Presets can resize but can't add canvas.
+- **One connection serving several TVs.** Lightroom's separate connections already do this better.
+- **A picture in the README,** for now.
+
 ## Samsung art protocol
 
 Unofficial and local; firmware updates may break it. Confirmed on a 2018 and a 2024 Frame.
 
 - Info: `GET http://<ip>:8001/api/v2/`, then `device.FrameTVSupport` and `device.modelName`.
 - Channel: `wss://<ip>:8002/api/v2/channels/com.samsung.art-app?name=<base64 name>`, plus `&token=` if one was issued. Self-signed certificate. Wait for `ms.channel.ready`.
-- The TV must be in Art Mode, or the channel may not answer.
+- The TV must be in Art Mode, or the channel may not answer. A TV that is off doesn't answer at all.
+- A TV may show an Allow prompt for a new device. The 2018 Frame did, but accepted uploads without waiting for the answer.
 - Requests are wrapped in `ms.channel.emit` / `art_app_request`, with `data` as a JSON string. Match replies by `request_id` or `id`.
 - **Art API below 2 (2017, 2018):** `send_image` is one binary message: 2-byte big-endian header length, JSON envelope, JPEG bytes.
 - **Art API 2 and above:** `send_image` returns `ready_to_use` with a socket address and key. Send a 4-byte big-endian header length, JSON header and JPEG bytes there, over TLS if `secured`.
@@ -67,14 +84,37 @@ Unofficial and local; firmware updates may break it. Confirmed on a 2018 and a 2
 - `./test.sh` must pass before committing. It needs Xcode and `lua`.
 - Plugin Lua must be valid Lua 5.1, although the tests run on a newer version.
 - After Lua changes, use **Reload Plug-in** in Lightroom's Plug-in Manager.
-- When testing on a real TV: ask first, record the art list and current image, remove only test images, then confirm the list matches.
+- Commit locally after each piece of work, but push only when the owner says so. Before pushing, search the outgoing commits for private details.
+- Automated tests never contact a real TV. Keep it that way.
 - Copying to FAT32 or exFAT can create hidden `._*.jpg` files for photos opened on the Mac. `dot_clean -m /Volumes/<stick>` removes them.
+
+### Testing on a real TV
+
+Ask the owner first, and use only the TV they name.
+
+1. Run `frame-tv check <host>` and confirm the model is the one you expect.
+2. Record the art list and the image on screen. `frame-tv` has no list command, so use the `samsungframetv` Python library in a temporary virtual environment, never as a project dependency.
+3. Make test images with `frame-fit` from a macOS wallpaper, not the owner's photos.
+4. Send, replace and delete, keeping each ID and date that `frame-tv` prints. Delete only those.
+5. Record the state again and confirm it is identical.
+
+Avoid selecting images during a test. It changes the screen, and selecting an Art Store image adds it to the TV's list.
 
 ## Status
 
-- Done: folder export, borders, README, MIT license, direct upload and delete proven on both upload methods with the Python library.
-- Released as v1.1.0: the Swift TV module and the Publish Service. The plugin code has published, replaced and removed photos on a real 2024 Frame, run outside Lightroom.
-- The owner confirmed publishing works inside Lightroom, so macOS local network access is not a blocker.
-- Both Swift upload methods, replacing and deleting are tested on real TVs: a 2018 and a 2024 Frame.
-- The owner confirmed that both connections and the **Collection name** setting work inside Lightroom.
-- Known gap: access tokens aren't stored, so a TV that relies on them would ask for permission each time. The 2018 Frame asked once and remembered.
+Confirmed by the owner inside Lightroom:
+
+- Folder export, all border styles, and publishing to a 2018 and a 2024 Frame through separate connections
+- The **Collection name** setting, and macOS local network access
+
+Confirmed by scripted tests on both TVs: upload, replace and delete, with each TV's art list unchanged afterwards.
+
+Known gaps, none of them urgent:
+
+- Access tokens aren't stored, so a TV that relies on them would ask for permission each time. The 2018 Frame asked once and remembered.
+- Each photo opens its own connection to the TV. If a TV prompts repeatedly or its art service stalls, use one connection per batch.
+- Photos deleted using the TV still show as published in Lightroom.
+- What happens to photos on the TV when a whole connection is deleted in Lightroom hasn't been tested.
+- Frames other than 2018 and 2024 are untested.
+
+Next: a separate iPhone app that reuses `FrameFitCore` and `FrameTV`. `helper/Package.swift` sits in a subfolder, so it can't yet be used as a remote Swift package. If this code changes for the app, keep the plugin working.
