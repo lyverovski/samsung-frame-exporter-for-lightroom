@@ -75,5 +75,6 @@ Unofficial and local; firmware updates may break it. Confirmed on a 2018 and a 2
 - Done: folder export, borders, README, MIT license, direct upload and delete proven on both upload methods with the Python library.
 - Released as v1.1.0: the Swift TV module and the Publish Service. The plugin code has published, replaced and removed photos on a real 2024 Frame, run outside Lightroom.
 - The owner confirmed publishing works inside Lightroom, so macOS local network access is not a blocker.
-- Not yet tested: the Swift binary upload on a 2018 Frame, and renaming the collection inside Lightroom.
+- Both Swift upload methods, replacing and deleting are tested on real TVs: a 2018 and a 2024 Frame.
+- Not yet confirmed: renaming the collection inside Lightroom.
 - Known gap: TVs that issue an access token would ask for permission each time, because tokens aren't stored.

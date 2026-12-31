@@ -59,7 +59,8 @@ When you publish again, the plugin uploads new photos, replaces ones you've edit
 | Frame | Status |
 |---|---|
 | 2024 | Tested: upload, replace and delete |
-| 2017 and 2018 | Supported in the code, which uses their older upload method, but not yet tested on a real TV |
+| 2018 | Tested: upload, replace and delete |
+| 2017 | Should work, using the same older upload method as 2018, but untested |
 | Other years | Should work, but untested |
 
 Some Frames ask you to approve a new device. The plugin doesn't remember that approval yet, so those TVs may ask every time.
