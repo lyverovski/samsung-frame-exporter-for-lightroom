@@ -31,12 +31,18 @@ public enum FrameTVFinder {
 	/// Reads the information page of the TV at an address.
 	/// - Throws: `FrameTVError.unreachable` if nothing there answers like a Samsung TV.
 	public static func info(host: String) async throws -> FrameTVInfo {
+		try await info(host: host, port: 8001, limit: 8)
+	}
+
+	/// - Parameter limit: Seconds allowed for the whole reply, so a device that trickles data cannot stall a search.
+	static func info(host: String, port: Int, limit: TimeInterval) async throws -> FrameTVInfo {
 		let configuration = URLSessionConfiguration.ephemeral
 		configuration.timeoutIntervalForRequest = 4
+		configuration.timeoutIntervalForResource = limit
 		configuration.connectionProxyDictionary = [:]
 		let session = URLSession(configuration: configuration)
 		defer { session.finishTasksAndInvalidate() }
-		guard let url = URL(string: "http://\(host):8001/api/v2/"), let (data, _) = try? await session.data(from: url),
+		guard let url = URL(string: "http://\(host):\(port)/api/v2/"), let (data, _) = try? await session.data(from: url),
 			let info = FrameTVInfo(host: host, json: data)
 		else { throw FrameTVError.unreachable }
 		return info

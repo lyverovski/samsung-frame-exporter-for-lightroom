@@ -98,14 +98,17 @@ private final class WebSocketChannel: ArtChannel {
 }
 
 /// Accepts any certificate from one host and leaves every other check in place.
-private final class TrustOnly: NSObject, URLSessionDelegate {
+final class TrustOnly: NSObject, URLSessionDelegate {
 	private let host: String
 
 	init(host: String) { self.host = host }
 
+	/// Whether a server is the one to trust. macOS reports host names in lower case.
+	func covers(_ other: String) -> Bool { other.lowercased() == host.lowercased() }
+
 	func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
 		let space = challenge.protectionSpace
-		guard space.authenticationMethod == NSURLAuthenticationMethodServerTrust, space.host == host, let trust = space.serverTrust else {
+		guard space.authenticationMethod == NSURLAuthenticationMethodServerTrust, covers(space.host), let trust = space.serverTrust else {
 			return (.performDefaultHandling, nil)
 		}
 		return (.useCredential, URLCredential(trust: trust))
